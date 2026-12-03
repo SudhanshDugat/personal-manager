@@ -1,0 +1,2886 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Personal OS" />
+  <title>Personal OS — Personal Life Management System</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+
+  <!-- Dexie.js (IndexedDB Wrapper) -->
+  <script src="https://unpkg.com/dexie@3.2.4/dist/dexie.min.js"></script>
+  <!-- JSZip for ZIP Backup & Restore -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md space-y-2 pointer-events-none"></div>
+
+  <!-- Confirmation Dialog Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="confirm-icon-wrap" class="p-2 rounded-xl bg-amber-500/15 text-amber-500 shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-base font-bold">Confirm Action</h3>
+          <p id="confirm-desc" class="text-xs text-slate-600 dark:text-zinc-400 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dynamic Action Modal (Forms, Quick Logs, Previews) -->
+  <div id="app-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 bg-black/65 backdrop-blur-xs overflow-y-auto">
+    <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
+        <h3 id="modal-title" class="text-base font-bold">Modal</h3>
+        <button id="modal-close-btn" type="button" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Close modal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="pt-3"></div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-zinc-950/90 backdrop-blur border-b border-slate-200/80 dark:border-zinc-800/80 px-4 py-2.5">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <button onclick="AppUI.navigate('home')" class="flex items-center gap-2.5 text-left">
+        <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-xs shadow-sm">
+          OS
+        </div>
+        <div>
+          <span class="text-sm font-bold tracking-tight block leading-none">Personal OS</span>
+          <span class="text-[10px] text-slate-500 dark:text-zinc-400">Local-First · IndexedDB</span>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-1.5">
+        <span id="network-badge" class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          Local Ready
+        </span>
+        <button id="install-pwa-btn" type="button" class="hidden px-2.5 py-1 rounded-xl bg-indigo-600 text-white text-[11px] font-semibold hover:bg-indigo-700">
+          Install App
+        </button>
+        <button id="theme-toggle-btn" type="button" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300" aria-label="Toggle theme">
+          <i data-lucide="sun" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main View Container -->
+  <main id="main-content" class="flex-1 w-full max-w-xl mx-auto px-4 pt-4 pb-24">
+    <div class="py-16 text-center text-xs text-slate-500 dark:text-zinc-400">
+      Initializing Personal OS Local Database...
+    </div>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav aria-label="Primary Navigation" class="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur border-t border-slate-200/80 dark:border-zinc-800/80">
+    <div class="max-w-xl mx-auto grid grid-cols-5 px-1 py-1.5">
+      <button data-nav="home" onclick="AppUI.navigate('home')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-indigo-600 dark:text-indigo-400 font-semibold">
+        <i data-lucide="home" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px]">Home</span>
+      </button>
+      <button data-nav="tasks" onclick="AppUI.navigate('tasks')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 dark:text-zinc-400">
+        <i data-lucide="check-square" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px]">Tasks</span>
+      </button>
+      <button data-nav="focus" onclick="AppUI.navigate('focus')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 dark:text-zinc-400">
+        <i data-lucide="timer" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px]">Focus</span>
+      </button>
+      <button data-nav="progress" onclick="AppUI.navigate('progress')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 dark:text-zinc-400">
+        <i data-lucide="trending-up" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px]">Progress</span>
+      </button>
+      <button data-nav="more" onclick="AppUI.navigate('more')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 dark:text-zinc-400">
+        <i data-lucide="user" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px]">More</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 1. UTILITIES & DATE / UUID / FORMATTING HELPERS
+    // =========================================================================
+    const SCHEMA_VERSION = 1;
+
+    const Utils = {
+      uuid() {
+        if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+          return crypto.randomUUID();
+        }
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === 'x' ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      },
+      nowISO() {
+        return new Date().toISOString();
+      },
+      todayStr(d = new Date()) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      },
+      addDays(dateStr, delta) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(y, (m || 1) - 1, (d || 1) + delta);
+        return Utils.todayStr(dt);
+      },
+      formatDate(dateStr, fmt = 'MMM dd, yyyy') {
+        if (!dateStr) return '';
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(y, (m || 1) - 1, d || 1);
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const dd = String(dt.getDate()).padStart(2, '0');
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const mon = months[dt.getMonth()];
+        const yyyy = dt.getFullYear();
+        if (fmt === 'yyyy-MM-dd') return `${yyyy}-${mm}-${dd}`;
+        if (fmt === 'dd/MM/yyyy') return `${dd}/${mm}/${yyyy}`;
+        return `${mon} ${dd}, ${yyyy}`;
+      },
+      formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+        return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+      },
+      esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      },
+      toCSV(rows) {
+        if (!rows || !rows.length) return '';
+        const headers = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+        const escapeCell = (v) => {
+          if (v === null || v === undefined) return '';
+          const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+          return `"${s.replace(/"/g, '""')}"`;
+        };
+        return [
+          headers.map(escapeCell).join(','),
+          ...rows.map((r) => headers.map((h) => escapeCell(r[h])).join(',')),
+        ].join('\n');
+      },
+      downloadBlob(filename, content, mimeType) {
+        const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      },
+      async compressImage(file, maxDim = 1280, quality = 0.82) {
+        if (!file || !file.type.startsWith('image/')) {
+          return { blob: file, width: null, height: null, mimeType: file?.type || 'application/octet-stream' };
+        }
+        return new Promise((resolve) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve({ blob: file, width: img.width, height: img.height, mimeType: file.type });
+              return;
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            canvas.toBlob(
+              (b) => {
+                if (b && b.size < file.size) {
+                  resolve({ blob: b, width, height, mimeType: outType });
+                } else {
+                  resolve({ blob: file, width: img.width, height: img.height, mimeType: file.type });
+                }
+              },
+              outType,
+              quality
+            );
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve({ blob: file, width: null, height: null, mimeType: file.type });
+          };
+          img.src = url;
+        });
+      },
+    };
+
+    // =========================================================================
+    // 2. PWA FOUNDATION (Dynamic Web App Manifest + Service Worker)
+    // =========================================================================
+    const PWAManager = {
+      deferredPrompt: null,
+      swStatus: 'Initializing...',
+      init() {
+        // Inject dynamic Web App Manifest so Android Chrome/Edge detects installability
+        try {
+          const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#4f46e5"/><circle cx="96" cy="96" r="46" fill="none" stroke="#ffffff" stroke-width="14"/><circle cx="96" cy="96" r="14" fill="#34d399"/></svg>`;
+          const iconUrl = `data:image/svg+xml;base64,${btoa(iconSvg)}`;
+          const manifest = {
+            name: 'Personal OS — Life Management System',
+            short_name: 'Personal OS',
+            description: 'Offline-first personal operating system for tasks, habits, trackers, deep work, goals, and analytics.',
+            start_url: './',
+            display: 'standalone',
+            orientation: 'portrait-primary',
+            background_color: '#09090b',
+            theme_color: '#4f46e5',
+            icons: [
+              { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+              { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' },
+            ],
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const link = document.createElement('link');
+          link.rel = 'manifest';
+          link.href = URL.createObjectURL(blob);
+          document.head.appendChild(link);
+        } catch (e) {
+          console.warn('Manifest setup note:', e);
+        }
+
+        // Register Service Worker for offline shell caching
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          const swCode = `
+            const CACHE = 'personal-os-shell-v1';
+            self.addEventListener('install', (e) => {
+              self.skipWaiting();
+              e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./']).catch(() => {})));
+            });
+            self.addEventListener('activate', (e) => {
+              e.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', (e) => {
+              if (e.request.method !== 'GET') return;
+              e.respondWith(
+                fetch(e.request).catch(() => caches.match(e.request).then((r) => r || caches.match('./')))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker
+            .register(URL.createObjectURL(swBlob))
+            .then(() => {
+              this.swStatus = 'Offline shell cached & active';
+            })
+            .catch(() => {
+              this.swStatus = 'IndexedDB offline storage active';
+            });
+        } else {
+          this.swStatus = 'IndexedDB local-first ready';
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          this.deferredPrompt = e;
+          const btn = document.getElementById('install-pwa-btn');
+          if (btn) btn.classList.remove('hidden');
+        });
+
+        const updateOnlineBadge = () => {
+          const badge = document.getElementById('network-badge');
+          if (!badge) return;
+          if (navigator.onLine) {
+            badge.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Local Ready';
+          } else {
+            badge.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300';
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Offline Mode';
+          }
+        };
+        window.addEventListener('online', updateOnlineBadge);
+        window.addEventListener('offline', updateOnlineBadge);
+        updateOnlineBadge();
+      },
+      async promptInstall() {
+        if (!this.deferredPrompt) return;
+        await this.deferredPrompt.prompt();
+        await this.deferredPrompt.userChoice;
+        this.deferredPrompt = null;
+        document.getElementById('install-pwa-btn')?.classList.add('hidden');
+      },
+    };
+
+    // =========================================================================
+    // 3. LOCAL-FIRST INDEXEDDB LAYER (DEXIE.JS) + REPOSITORY ABSTRACTION
+    // =========================================================================
+    const db = new Dexie('PersonalOS_DB');
+    db.version(1).stores({
+      profiles: 'id, updated_at, deleted_at',
+      goals: 'id, status, horizon, targetDate, updated_at, deleted_at',
+      projects: 'id, goalId, status, targetDate, updated_at, deleted_at',
+      milestones: 'id, projectId, completed, dueDate, updated_at, deleted_at',
+      tasks: 'id, status, priority, dueDate, goalId, projectId, updated_at, deleted_at',
+      habits: 'id, archived, frequency, goalId, updated_at, deleted_at',
+      habit_logs: 'id, habitId, date, updated_at, deleted_at',
+      trackers: 'id, archived, primaryMethod, goalId, projectId, updated_at, deleted_at',
+      activity_logs: 'id, trackerId, date, executionStatus, goalId, projectId, updated_at, deleted_at',
+      focus_sessions: 'id, date, completed, taskId, goalId, projectId, updated_at, deleted_at',
+      journal_entries: 'id, date, periodType, goalId, projectId, updated_at, deleted_at',
+      attachments: 'id, date, goalId, habitId, projectId, isBeforeAfterTag, updated_at, deleted_at',
+      app_settings: 'id',
+    });
+
+    class DexieBaseRepository {
+      constructor(tableName, defaultFactory) {
+        this.table = db.table(tableName);
+        this.defaultFactory = defaultFactory;
+      }
+      async list(includeDeleted = false) {
+        const all = await this.table.toArray();
+        return includeDeleted ? all : all.filter((r) => !r.deleted_at);
+      }
+      async getById(id) {
+        return this.table.get(id);
+      }
+      async upsert(partial) {
+        try {
+          const ts = Utils.nowISO();
+          const existing = partial.id ? await this.table.get(partial.id) : null;
+          const record = {
+            ...this.defaultFactory(),
+            ...(existing || {}),
+            ...partial,
+            id: existing?.id || partial.id || Utils.uuid(),
+            created_at: existing?.created_at || partial.created_at || ts,
+            updated_at: ts,
+            deleted_at: existing ? (partial.deleted_at !== undefined ? partial.deleted_at : existing.deleted_at) : null,
+            schema_version: SCHEMA_VERSION,
+          };
+          await this.table.put(record);
+          return record;
+        } catch (err) {
+          if (err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message))) {
+            AppUI.toast('Device storage quota reached! Export a backup or remove large images.', 'error');
+          }
+          throw err;
+        }
+      }
+      async softDelete(id) {
+        const existing = await this.table.get(id);
+        if (!existing) return;
+        await this.table.put({ ...existing, deleted_at: Utils.nowISO(), updated_at: Utils.nowISO() });
+      }
+    }
+
+    // Storage Provider Abstraction (Swap LocalStorageProvider -> CloudStorageProvider for Supabase later)
+    const LocalStorageProvider = {
+      name: 'LocalStorageProvider (IndexedDB / Dexie)',
+      profiles: new DexieBaseRepository('profiles', () => ({
+        name: 'Operator',
+        nickname: 'Me',
+        bio: 'Tracking effort, execution, and outcomes with consistency.',
+      })),
+      goals: new DexieBaseRepository('goals', () => ({
+        title: '',
+        description: '',
+        horizon: 'monthly',
+        status: 'active',
+        targetDate: null,
+        targetValue: 100,
+        currentValue: 0,
+        unit: '%',
+        completionCriteria: '',
+      })),
+      projects: new DexieBaseRepository('projects', () => ({
+        title: '',
+        description: '',
+        goalId: null,
+        status: 'active',
+        startDate: Utils.todayStr(),
+        targetDate: null,
+        notes: '',
+      })),
+      milestones: new DexieBaseRepository('milestones', () => ({
+        projectId: '',
+        title: '',
+        dueDate: null,
+        completed: false,
+        completedAt: null,
+      })),
+      tasks: new DexieBaseRepository('tasks', () => ({
+        title: '',
+        description: '',
+        status: 'todo',
+        priority: 'medium',
+        dueDate: Utils.todayStr(),
+        recurrence: 'none',
+        category: 'General',
+        tags: [],
+        estimatedMinutes: 30,
+        actualMinutes: 0,
+        outcomeNotes: '',
+        goalId: null,
+        projectId: null,
+        subtasks: [],
+        postponedCount: 0,
+        completedAt: null,
+      })),
+      habits: new DexieBaseRepository('habits', () => ({
+        name: '',
+        description: '',
+        category: 'Consistency',
+        difficulty: 'medium',
+        frequency: 'daily',
+        restDays: [],
+        unit: 'min',
+        minimumTarget: 5,
+        idealTarget: 30,
+        notes: '',
+        goalId: null,
+        archived: false,
+      })),
+      habitLogs: new DexieBaseRepository('habit_logs', () => ({
+        habitId: '',
+        date: Utils.todayStr(),
+        value: 1,
+        effortMinutes: 10,
+        outcomeSummary: '',
+        isRecoveryLog: false,
+      })),
+      trackers: new DexieBaseRepository('trackers', () => ({
+        name: '',
+        description: '',
+        category: 'Custom',
+        primaryMethod: 'numeric',
+        unit: 'count',
+        targetValue: 1,
+        minValue: 0,
+        maxValue: null,
+        frequency: 'daily',
+        checklistItems: [],
+        extraFields: [],
+        goalId: null,
+        projectId: null,
+        archived: false,
+      })),
+      activityLogs: new DexieBaseRepository('activity_logs', () => ({
+        trackerId: null,
+        title: '',
+        date: Utils.todayStr(),
+        effortMinutes: 15,
+        executionStatus: 'completed',
+        executionPercent: 100,
+        outcomeText: '',
+        measurements: {},
+        goalId: null,
+        projectId: null,
+        notes: '',
+      })),
+      focusSessions: new DexieBaseRepository('focus_sessions', () => ({
+        title: 'Deep Work Session',
+        date: Utils.todayStr(),
+        plannedMinutes: 25,
+        actualMinutes: 25,
+        startedAt: Utils.nowISO(),
+        endedAt: Utils.nowISO(),
+        completed: false,
+        isBreak: false,
+        distractionCount: 0,
+        focusRating: 8,
+        outcomeSummary: '',
+        notes: '',
+        taskId: null,
+        goalId: null,
+        projectId: null,
+      })),
+      journalEntries: new DexieBaseRepository('journal_entries', () => ({
+        date: Utils.todayStr(),
+        periodType: 'daily',
+        accomplished: '',
+        learned: '',
+        biggestAchievement: '',
+        distractions: '',
+        improvements: '',
+        tomorrowPlan: '',
+        moodRating: 7,
+        energyRating: 7,
+        focusRating: 7,
+        goalId: null,
+        projectId: null,
+      })),
+      attachments: new DexieBaseRepository('attachments', () => ({
+        filename: 'evidence.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 0,
+        width: null,
+        height: null,
+        caption: '',
+        date: Utils.todayStr(),
+        tags: [],
+        goalId: null,
+        habitId: null,
+        projectId: null,
+        isBeforeAfterTag: 'none',
+        blob: new Blob([], { type: 'image/jpeg' }),
+      })),
+      async getSettings() {
+        const existing = await db.app_settings.get('app_settings');
+        if (existing) return existing;
+        const fresh = {
+          id: 'app_settings',
+          theme: 'dark',
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          weekStartsOn: 1,
+          dateFormat: 'MMM dd, yyyy',
+          defaultTimerMinutes: 25,
+          dailyFocusGoalMinutes: 90,
+          lastExportAt: null,
+          lastBackupAt: null,
+          schema_version: SCHEMA_VERSION,
+          updated_at: Utils.nowISO(),
+        };
+        await db.app_settings.put(fresh);
+        return fresh;
+      },
+      async saveSettings(patch) {
+        const cur = await this.getSettings();
+        const next = { ...cur, ...patch, id: 'app_settings', schema_version: SCHEMA_VERSION, updated_at: Utils.nowISO() };
+        await db.app_settings.put(next);
+        return next;
+      },
+    };
+
+    // Documented Future Cloud Provider Interface Stub (Supabase PostgreSQL + Storage)
+    const CloudStorageProviderStub = {
+      name: 'CloudStorageProvider (Supabase PostgreSQL — Future Migration Target)',
+      isConfigured: false,
+      migrationSteps: [
+        '1. Export complete Personal OS ZIP/JSON backup from Local Data Management.',
+        '2. Create Supabase project and run the PostgreSQL schema SQL.',
+        '3. Upload media/* blobs to Supabase Storage bucket "personal-os-evidence".',
+        '4. Import data/*.json tables preserving UUID primary keys and foreign keys.',
+        '5. Switch active repository provider from LocalStorageProvider to SupabaseStorageProvider.',
+      ],
+    };
+
+    const Repo = LocalStorageProvider;
+
+    // =========================================================================
+    // 4. APPLICATION STATE & ANALYTICS ENGINE (Derived strictly from real DB)
+    // =========================================================================
+    const State = {
+      tab: 'home',
+      progressSubTab: 'analytics',
+      taskView: 'list',
+      taskSearch: '',
+      analyticsRange: '30d',
+      galleryCompare: false,
+      data: {
+        profile: null,
+        settings: null,
+        goals: [],
+        projects: [],
+        milestones: [],
+        tasks: [],
+        habits: [],
+        habitLogs: [],
+        trackers: [],
+        activityLogs: [],
+        focusSessions: [],
+        journalEntries: [],
+        attachments: [],
+      },
+      storageInfo: { usage: 0, quota: 0, persisted: false },
+      timer: {
+        plannedMinutes: 25,
+        isBreak: false,
+        running: false,
+        startMs: null,
+        accumulatedMs: 0,
+        distractions: 0,
+        title: 'Deep Work Block',
+        taskId: '',
+        goalId: '',
+        projectId: '',
+        intervalId: null,
+      },
+      objectUrls: {},
+
+      async refreshStorageStats() {
+        try {
+          if (navigator.storage) {
+            if (navigator.storage.estimate) {
+              const est = await navigator.storage.estimate();
+              this.storageInfo.usage = est.usage || 0;
+              this.storageInfo.quota = est.quota || 0;
+            }
+            if (navigator.storage.persisted) {
+              this.storageInfo.persisted = await navigator.storage.persisted();
+            }
+          }
+        } catch {}
+      },
+
+      async requestPersistence() {
+        try {
+          if (navigator.storage && navigator.storage.persist) {
+            const ok = await navigator.storage.persist();
+            await this.refreshStorageStats();
+            return ok;
+          }
+        } catch {}
+        return false;
+      },
+
+      async reload() {
+        const [
+          profiles,
+          settings,
+          goals,
+          projects,
+          milestones,
+          tasks,
+          habits,
+          habitLogs,
+          trackers,
+          activityLogs,
+          focusSessions,
+          journalEntries,
+          attachments,
+        ] = await Promise.all([
+          Repo.profiles.list(),
+          Repo.getSettings(),
+          Repo.goals.list(),
+          Repo.projects.list(),
+          Repo.milestones.list(),
+          Repo.tasks.list(),
+          Repo.habits.list(),
+          Repo.habitLogs.list(),
+          Repo.trackers.list(),
+          Repo.activityLogs.list(),
+          Repo.focusSessions.list(),
+          Repo.journalEntries.list(),
+          Repo.attachments.list(),
+        ]);
+
+        let profile = profiles[0];
+        if (!profile) {
+          profile = await Repo.profiles.upsert({ name: 'Operator', nickname: 'Me' });
+        }
+
+        // Refresh Object URLs for image blobs
+        Object.values(this.objectUrls).forEach((u) => URL.revokeObjectURL(u));
+        this.objectUrls = {};
+        for (const att of attachments) {
+          if (att.blob && att.blob.size > 0) {
+            this.objectUrls[att.id] = URL.createObjectURL(att.blob);
+          }
+        }
+
+        this.data = {
+          profile,
+          settings,
+          goals,
+          projects,
+          milestones,
+          tasks,
+          habits,
+          habitLogs,
+          trackers,
+          activityLogs,
+          focusSessions,
+          journalEntries,
+          attachments,
+        };
+
+        document.documentElement.classList.toggle('dark', settings.theme === 'dark');
+        await this.refreshStorageStats();
+        AppUI.render();
+      },
+
+      computeHabitStats(habit, days = 30) {
+        const today = Utils.todayStr();
+        const logs = this.data.habitLogs.filter((l) => l.habitId === habit.id);
+        const byDate = new Map();
+        for (const l of logs) {
+          const prev = byDate.get(l.date) || { val: 0, effort: 0 };
+          byDate.set(l.date, { val: prev.val + (Number(l.value) || 0), effort: prev.effort + (Number(l.effortMinutes) || 0) });
+        }
+
+        let scheduledDays = 0;
+        let minMetDays = 0;
+        let idealMetDays = 0;
+        let anyDays = 0;
+        let totalEffort = 0;
+
+        for (let i = days - 1; i >= 0; i--) {
+          const dt = Utils.addDays(today, -i);
+          const [y, m, d] = dt.split('-').map(Number);
+          const dow = new Date(y, (m || 1) - 1, d || 1).getDay();
+          const isRest = (habit.restDays || []).includes(dow);
+          if (!isRest && dt >= habit.created_at.slice(0, 10)) scheduledDays++;
+          const rec = byDate.get(dt);
+          if (rec && rec.val > 0) {
+            anyDays++;
+            totalEffort += rec.effort;
+            if (rec.val >= habit.minimumTarget) minMetDays++;
+            if (rec.val >= habit.idealTarget) idealMetDays++;
+          }
+        }
+
+        let currentStreak = 0;
+        for (let i = 0; i <= 90; i++) {
+          const dt = Utils.addDays(today, -i);
+          if (dt < habit.created_at.slice(0, 10)) break;
+          const [y, m, d] = dt.split('-').map(Number);
+          const dow = new Date(y, (m || 1) - 1, d || 1).getDay();
+          const isRest = (habit.restDays || []).includes(dow);
+          const val = byDate.get(dt)?.val || 0;
+          if (val >= habit.minimumTarget) currentStreak++;
+          else if (isRest || i === 0) continue;
+          else break;
+        }
+
+        let bestStreak = currentStreak;
+        let run = 0;
+        for (let i = 90; i >= 0; i--) {
+          const dt = Utils.addDays(today, -i);
+          const val = byDate.get(dt)?.val || 0;
+          if (val >= habit.minimumTarget) {
+            run++;
+            if (run > bestStreak) bestStreak = run;
+          } else if (i !== 0) {
+            run = 0;
+          }
+        }
+
+        const denom = Math.max(1, scheduledDays);
+        return {
+          completionRate: Math.min(100, Math.round((minMetDays / denom) * 100)),
+          consistency: Math.min(100, Math.round((anyDays / denom) * 100)),
+          currentStreak,
+          bestStreak,
+          totalEffort,
+          idealMetDays,
+        };
+      },
+    };
+
+    // =========================================================================
+    // 5. EXPORT, ZIP BACKUP & IMPORT / RESTORE ENGINE
+    // =========================================================================
+    const BackupManager = {
+      async collectData(scope = 'complete') {
+        const [
+          profiles,
+          goals,
+          projects,
+          milestones,
+          tasks,
+          habits,
+          habit_logs,
+          trackers,
+          activity_logs,
+          focus_sessions,
+          journal_entries,
+          attachments,
+          settings,
+        ] = await Promise.all([
+          Repo.profiles.list(true),
+          Repo.goals.list(true),
+          Repo.projects.list(true),
+          Repo.milestones.list(true),
+          Repo.tasks.list(true),
+          Repo.habits.list(true),
+          Repo.habitLogs.list(true),
+          Repo.trackers.list(true),
+          Repo.activityLogs.list(true),
+          Repo.focusSessions.list(true),
+          Repo.journalEntries.list(true),
+          Repo.attachments.list(true),
+          Repo.getSettings(),
+        ]);
+
+        const data = {};
+        if (scope === 'complete' || scope === 'settings') data.settings = settings;
+        if (scope === 'complete') {
+          Object.assign(data, {
+            profiles,
+            goals,
+            projects,
+            milestones,
+            tasks,
+            habits,
+            habit_logs,
+            trackers,
+            activity_logs,
+            focus_sessions,
+            journal_entries,
+            attachments,
+          });
+        } else if (scope === 'tasks') data.tasks = tasks;
+        else if (scope === 'habits') Object.assign(data, { habits, habit_logs });
+        else if (scope === 'goals_projects') Object.assign(data, { goals, projects, milestones });
+        else if (scope === 'activity_logs') Object.assign(data, { trackers, activity_logs });
+        else if (scope === 'focus_sessions') data.focus_sessions = focus_sessions;
+        else if (scope === 'journal') data.journal_entries = journal_entries;
+        else if (scope === 'attachments') data.attachments = attachments;
+
+        return data;
+      },
+
+      async blobToBase64(blob) {
+        return new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onloadend = () => {
+            const s = String(r.result || '');
+            resolve(s.includes(',') ? s.split(',')[1] : s);
+          };
+          r.onerror = reject;
+          r.readAsDataURL(blob);
+        });
+      },
+
+      base64ToBlob(b64, mimeType) {
+        const chars = atob(b64);
+        const bytes = new Uint8Array(chars.length);
+        for (let i = 0; i < chars.length; i++) bytes[i] = chars.charCodeAt(i);
+        return new Blob([bytes], { type: mimeType || 'application/octet-stream' });
+      },
+
+      async exportBackup(scope = 'complete', format = 'zip') {
+        const stamp = Utils.todayStr();
+        const data = await this.collectData(scope);
+
+        if (format === 'csv') {
+          const tableKeys = ['tasks', 'habits', 'habit_logs', 'goals', 'projects', 'milestones', 'activity_logs', 'focus_sessions', 'journal_entries'];
+          let exportedAny = false;
+          for (const key of tableKeys) {
+            if (Array.isArray(data[key]) && data[key].length > 0) {
+              Utils.downloadBlob(`personal-os-${key}-${stamp}.csv`, Utils.toCSV(data[key]), 'text/csv');
+              exportedAny = true;
+            }
+          }
+          if (!exportedAny) {
+            AppUI.toast('No tabular rows in selected scope for CSV export.', 'warning');
+            return;
+          }
+        } else if (format === 'zip' && typeof JSZip !== 'undefined') {
+          const zip = new JSZip();
+          const dataFolder = zip.folder('data');
+          const mediaFolder = zip.folder('media');
+          const counts = {};
+          const mediaRefs = [];
+
+          for (const [key, val] of Object.entries(data)) {
+            if (key === 'attachments' && Array.isArray(val)) {
+              const metaList = [];
+              for (let i = 0; i < val.length; i++) {
+                const att = val[i];
+                const ext = (att.filename.split('.').pop() || 'jpg').toLowerCase();
+                const mediaName = `image_${String(i + 1).padStart(3, '0')}_${att.id.slice(0, 8)}.${ext}`;
+                if (att.blob && att.blob.size > 0) {
+                  mediaFolder.file(mediaName, att.blob);
+                  mediaRefs.push(`media/${mediaName}`);
+                }
+                const { blob, ...rest } = att;
+                metaList.push({ ...rest, mediaPath: `media/${mediaName}` });
+              }
+              dataFolder.file('attachments.json', JSON.stringify(metaList, null, 2));
+              counts.attachments = metaList.length;
+            } else if (Array.isArray(val)) {
+              dataFolder.file(`${key}.json`, JSON.stringify(val, null, 2));
+              counts[key] = val.length;
+            } else if (val) {
+              dataFolder.file(`${key}.json`, JSON.stringify(val, null, 2));
+              counts[key] = 1;
+            }
+          }
+
+          zip.file(
+            'manifest.json',
+            JSON.stringify(
+              {
+                app: 'Personal OS',
+                schema_version: SCHEMA_VERSION,
+                exported_at: Utils.nowISO(),
+                scope,
+                record_counts: counts,
+                media_files: mediaRefs,
+              },
+              null,
+              2
+            )
+          );
+
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          Utils.downloadBlob(`personal-os-backup-${scope}-${stamp}.zip`, zipBlob, 'application/zip');
+        } else {
+          // Structured JSON export with embedded attachment Base64
+          const serialized = { ...data };
+          if (Array.isArray(serialized.attachments)) {
+            const out = [];
+            for (const att of serialized.attachments) {
+              const { blob, ...rest } = att;
+              const b64 = blob && blob.size > 0 ? await this.blobToBase64(blob) : '';
+              out.push({ ...rest, base64Data: b64 });
+            }
+            serialized.attachments = out;
+          }
+          const payload = {
+            manifest: {
+              app: 'Personal OS',
+              schema_version: SCHEMA_VERSION,
+              exported_at: Utils.nowISO(),
+              scope,
+            },
+            data: serialized,
+          };
+          Utils.downloadBlob(`personal-os-${scope}-${stamp}.json`, JSON.stringify(payload, null, 2), 'application/json');
+        }
+
+        await Repo.saveSettings({
+          lastExportAt: Utils.nowISO(),
+          lastBackupAt: scope === 'complete' ? Utils.nowISO() : State.data.settings.lastBackupAt,
+        });
+        await State.reload();
+        AppUI.toast(`Backup exported (${scope.replace('_', ' ')})`);
+      },
+
+      async parseBackupFile(file) {
+        if (file.name.endsWith('.zip') && typeof JSZip !== 'undefined') {
+          const zip = await JSZip.loadAsync(file);
+          const manifestFile = zip.file('manifest.json');
+          const manifest = manifestFile ? JSON.parse(await manifestFile.async('string')) : { schema_version: 1 };
+          const data = {};
+          const keys = [
+            'profiles',
+            'goals',
+            'projects',
+            'milestones',
+            'tasks',
+            'habits',
+            'habit_logs',
+            'trackers',
+            'activity_logs',
+            'focus_sessions',
+            'journal_entries',
+            'attachments',
+            'settings',
+          ];
+          for (const k of keys) {
+            const f = zip.file(`data/${k}.json`);
+            if (f) data[k] = JSON.parse(await f.async('string'));
+          }
+          if (Array.isArray(data.attachments)) {
+            for (const att of data.attachments) {
+              if (att.mediaPath) {
+                const mf = zip.file(att.mediaPath);
+                if (mf) {
+                  const ab = await mf.async('arraybuffer');
+                  att.blob = new Blob([ab], { type: att.mimeType || 'image/jpeg' });
+                }
+              }
+            }
+          }
+          return { manifest, data };
+        } else {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (!parsed || typeof parsed.data !== 'object') {
+            throw new Error('Invalid backup structure: missing "data" object.');
+          }
+          if (Array.isArray(parsed.data.attachments)) {
+            for (const att of parsed.data.attachments) {
+              if (att.base64Data) {
+                att.blob = this.base64ToBlob(att.base64Data, att.mimeType);
+                delete att.base64Data;
+              } else {
+                att.blob = new Blob([], { type: att.mimeType || 'image/jpeg' });
+              }
+            }
+          }
+          return parsed;
+        }
+      },
+
+      async previewImport(file) {
+        const bundle = await this.parseBackupFile(file);
+        const ver = Number(bundle.manifest?.schema_version || 1);
+        if (ver > SCHEMA_VERSION) {
+          throw new Error(`Backup schema v${ver} is newer than this app (v${SCHEMA_VERSION}).`);
+        }
+        const tables = ['profiles', 'goals', 'projects', 'milestones', 'tasks', 'habits', 'habit_logs', 'trackers', 'activity_logs', 'focus_sessions', 'journal_entries', 'attachments'];
+        const summary = [];
+        let totalIncoming = 0;
+        let totalDupes = 0;
+
+        for (const t of tables) {
+          const list = bundle.data[t];
+          if (!Array.isArray(list) || !list.length) continue;
+          const existing = await db.table(t).toArray();
+          const ids = new Set(existing.map((x) => x.id));
+          let dupes = 0;
+          for (const item of list) {
+            if (!item.id) throw new Error(`Record in ${t} is missing required UUID id.`);
+            if (ids.has(item.id)) dupes++;
+          }
+          summary.push({ table: t, incoming: list.length, dupes, fresh: list.length - dupes });
+          totalIncoming += list.length;
+          totalDupes += dupes;
+        }
+
+        return { bundle, summary, totalIncoming, totalDupes, schemaVersion: ver };
+      },
+
+      async executeImport(bundle, mode = 'merge') {
+        if (mode === 'replace') {
+          // Automatic safety backup before full replace
+          await this.exportBackup('complete', 'json');
+          const allTables = ['profiles', 'goals', 'projects', 'milestones', 'tasks', 'habits', 'habit_logs', 'trackers', 'activity_logs', 'focus_sessions', 'journal_entries', 'attachments'];
+          for (const t of allTables) await db.table(t).clear();
+        }
+
+        const tables = ['profiles', 'goals', 'projects', 'milestones', 'tasks', 'habits', 'habit_logs', 'trackers', 'activity_logs', 'focus_sessions', 'journal_entries', 'attachments'];
+        let imported = 0;
+        let skipped = 0;
+
+        for (const t of tables) {
+          const list = bundle.data[t];
+          if (!Array.isArray(list) || !list.length) continue;
+          const existing = mode === 'merge' ? await db.table(t).toArray() : [];
+          const existingMap = new Map(existing.map((e) => [e.id, e]));
+
+          for (const item of list) {
+            const prev = existingMap.get(item.id);
+            if (mode === 'merge' && prev) {
+              if (new Date(item.updated_at).getTime() > new Date(prev.updated_at).getTime()) {
+                await db.table(t).put({ ...item, schema_version: SCHEMA_VERSION });
+                imported++;
+              } else {
+                skipped++;
+              }
+            } else {
+              await db.table(t).put({ ...item, schema_version: SCHEMA_VERSION });
+              imported++;
+            }
+          }
+        }
+
+        if (bundle.data.settings) {
+          await Repo.saveSettings({ ...bundle.data.settings, id: 'app_settings' });
+        }
+
+        await State.reload();
+        AppUI.toast(`Restore complete: ${imported} imported, ${skipped} duplicates preserved.`);
+      },
+    };
+
+    // =========================================================================
+    // 6. SVG CHART RENDERERS (Bar, Line, Donut — strictly from real DB records)
+    // =========================================================================
+    const Charts = {
+      barChart(rows) {
+        if (!rows.length) return '';
+        const maxVal = Math.max(10, ...rows.map((r) => Math.max(r.effort, r.focus)));
+        const w = 320;
+        const h = 135;
+        const padL = 26;
+        const padB = 22;
+        const plotW = w - padL - 8;
+        const plotH = h - padB - 10;
+        const slot = plotW / rows.length;
+
+        let bars = '';
+        rows.forEach((r, idx) => {
+          const x = padL + idx * slot + slot * 0.14;
+          const bw = Math.max(4, slot * 0.32);
+          const hEff = (r.effort / maxVal) * plotH;
+          const hFoc = (r.focus / maxVal) * plotH;
+          bars += `
+            <rect x="${x.toFixed(1)}" y="${(10 + plotH - hEff).toFixed(1)}" width="${bw.toFixed(1)}" height="${hEff.toFixed(1)}" rx="3" fill="#6366f1" />
+            <rect x="${(x + bw + 2).toFixed(1)}" y="${(10 + plotH - hFoc).toFixed(1)}" width="${bw.toFixed(1)}" height="${hFoc.toFixed(1)}" rx="3" fill="#10b981" />
+            <text x="${(padL + idx * slot + slot / 2).toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="8" fill="#71717a">${Utils.esc(r.label)}</text>
+          `;
+        });
+
+        return `
+          <svg viewBox="0 0 ${w} ${h}" class="w-full h-36 overflow-visible">
+            <line x1="${padL}" y1="10" x2="${padL}" y2="${10 + plotH}" stroke="#71717a" stroke-opacity="0.25" />
+            <line x1="${padL}" y1="${10 + plotH}" x2="${w - 8}" y2="${10 + plotH}" stroke="#71717a" stroke-opacity="0.25" />
+            <text x="${padL - 4}" y="14" text-anchor="end" font-size="8" fill="#71717a">${maxVal}m</text>
+            <text x="${padL - 4}" y="${10 + plotH}" text-anchor="end" font-size="8" fill="#71717a">0</text>
+            ${bars}
+          </svg>
+        `;
+      },
+
+      donutChart(segments) {
+        const total = segments.reduce((a, b) => a + b.value, 0);
+        if (!total) return '';
+        const r = 42;
+        const c = 2 * Math.PI * r;
+        let offset = 0;
+        const arcs = segments
+          .map((seg) => {
+            const len = (seg.value / total) * c;
+            const el = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${seg.color}" stroke-width="14" stroke-dasharray="${len.toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 60 60)" />`;
+            offset += len;
+            return el;
+          })
+          .join('');
+        return `
+          <div class="flex items-center justify-around gap-4">
+            <svg viewBox="0 0 120 120" class="w-28 h-28 shrink-0">
+              ${arcs}
+              <text x="60" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${total}</text>
+            </svg>
+            <div class="space-y-1.5 text-xs">
+              ${segments
+                .map(
+                  (s) => `
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color}"></span>
+                  <span>${Utils.esc(s.name)}: <strong>${s.value}</strong></span>
+                </div>`
+                )
+                .join('')}
+            </div>
+          </div>
+        `;
+      },
+    };
+
+    // =========================================================================
+    // 7. UI CONTROLLER & ALL MODULE RENDERERS
+    // =========================================================================
+    const AppUI = {
+      toast(msg, tone = 'success') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const colors = {
+          success: 'bg-emerald-950/95 text-emerald-100 border-emerald-700',
+          warning: 'bg-amber-950/95 text-amber-100 border-amber-700',
+          error: 'bg-red-950/95 text-red-100 border-red-700',
+          info: 'bg-slate-900/95 text-slate-100 border-slate-700',
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-lg ${colors[tone] || colors.success}`;
+        el.innerHTML = `<span>${Utils.esc(msg)}</span><button type="button" class="opacity-70 hover:opacity-100">✕</button>`;
+        el.querySelector('button').onclick = () => el.remove();
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 3600);
+      },
+
+      confirm({ title, description, confirmLabel = 'Confirm', onConfirm }) {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-desc').textContent = description;
+        const okBtn = document.getElementById('confirm-ok-btn');
+        okBtn.textContent = confirmLabel;
+        modal.classList.remove('hidden');
+
+        const close = () => modal.classList.add('hidden');
+        document.getElementById('confirm-cancel-btn').onclick = close;
+        okBtn.onclick = async () => {
+          close();
+          await onConfirm();
+        };
+      },
+
+      openModal(title, htmlContent) {
+        document.getElementById('modal-title').textContent = title;
+        const body = document.getElementById('modal-body');
+        body.innerHTML = htmlContent;
+        document.getElementById('app-modal').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      },
+
+      closeModal() {
+        document.getElementById('app-modal').classList.add('hidden');
+        document.getElementById('modal-body').innerHTML = '';
+      },
+
+      navigate(tab) {
+        State.tab = tab;
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          const target = btn.getAttribute('data-nav');
+          const active =
+            target === tab ||
+            (target === 'home' && ['habits', 'trackers'].includes(tab)) ||
+            (target === 'more' && ['settings', 'journal'].includes(tab));
+          btn.className = active
+            ? 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-indigo-600 dark:text-indigo-400 font-semibold'
+            : 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 dark:text-zinc-400';
+        });
+        this.render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+
+      render() {
+        const main = document.getElementById('main-content');
+        if (!main || !State.data.settings) return;
+
+        switch (State.tab) {
+          case 'home':
+            main.innerHTML = this.viewHome();
+            break;
+          case 'tasks':
+            main.innerHTML = this.viewTasks();
+            break;
+          case 'habits':
+            main.innerHTML = this.viewHabits();
+            break;
+          case 'trackers':
+            main.innerHTML = this.viewTrackers();
+            break;
+          case 'focus':
+            main.innerHTML = this.viewFocus();
+            break;
+          case 'progress':
+            main.innerHTML = this.viewProgress();
+            break;
+          case 'journal':
+            main.innerHTML = this.viewJournal();
+            break;
+          case 'more':
+          case 'settings':
+            main.innerHTML = this.viewMoreAndSettings();
+            break;
+          default:
+            main.innerHTML = this.viewHome();
+        }
+        if (window.lucide) lucide.createIcons();
+      },
+
+      // -----------------------------------------------------------------------
+      // VIEW A: HOME DASHBOARD
+      // -----------------------------------------------------------------------
+      viewHome() {
+        const today = Utils.todayStr();
+        const { profile, settings, tasks, habits, habitLogs, trackers, activityLogs, focusSessions, goals } = State.data;
+
+        const todayTasks = tasks.filter((t) => t.status !== 'done' && (!t.dueDate || t.dueDate <= today));
+        const doneTodayTasks = tasks.filter((t) => t.status === 'done' && t.completedAt?.startsWith(today));
+        const activeHabits = habits.filter((h) => !h.archived);
+        const activeTrackers = trackers.filter((t) => !t.archived);
+
+        const todayHabitTotals = new Map();
+        habitLogs.filter((l) => l.date === today).forEach((l) => {
+          todayHabitTotals.set(l.habitId, (todayHabitTotals.get(l.habitId) || 0) + (Number(l.value) || 0));
+        });
+
+        const focusMinsToday = focusSessions
+          .filter((s) => s.date === today && s.completed && !s.isBreak)
+          .reduce((a, b) => a + (Number(b.actualMinutes) || 0), 0);
+
+        const effortMinsToday = Math.max(
+          focusMinsToday,
+          activityLogs.filter((l) => l.date === today).reduce((a, b) => a + (Number(b.effortMinutes) || 0), 0) +
+            habitLogs.filter((l) => l.date === today).reduce((a, b) => a + (Number(b.effortMinutes) || 0), 0)
+        );
+
+        const execDenom = todayTasks.length + doneTodayTasks.length;
+        const execPct = execDenom > 0 ? Math.round((doneTodayTasks.length / execDenom) * 100) : 0;
+
+        // 7-day chart rows from real records
+        const weekRows = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = Utils.addDays(today, -i);
+          const eff =
+            activityLogs.filter((l) => l.date === d).reduce((a, b) => a + (Number(b.effortMinutes) || 0), 0) +
+            habitLogs.filter((l) => l.date === d).reduce((a, b) => a + (Number(b.effortMinutes) || 0), 0);
+          const foc = focusSessions
+            .filter((s) => s.date === d && s.completed && !s.isBreak)
+            .reduce((a, b) => a + (Number(b.actualMinutes) || 0), 0);
+          weekRows.push({ label: d.slice(5), effort: eff, focus: foc });
+        }
+
+        // Local heuristic insights
+        const insights = [];
+        if (activityLogs.length + habitLogs.length + focusSessions.length === 0) {
+          insights.push('Start by logging a minimum-viable habit, creating a custom tracker, or running a 15-minute focus block.');
+        } else {
+          const rem = Math.max(0, settings.dailyFocusGoalMinutes - focusMinsToday);
+          insights.push(
+            rem === 0
+              ? `Daily focus goal reached (${focusMinsToday}/${settings.dailyFocusGoalMinutes}m).`
+              : `${rem}m of deep focus remaining to hit your ${settings.dailyFocusGoalMinutes}m daily target.`
+          );
+          const postponed = tasks.find((t) => t.status !== 'done' && (t.postponedCount || 0) >= 2);
+          if (postponed) {
+            insights.push(`"${postponed.title}" was postponed ${postponed.postponedCount}x — split it into smaller subtasks.`);
+          }
+        }
+
+        return `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">${Utils.formatDate(today, settings.dateFormat)}</p>
+                <h1 class="text-xl font-extrabold tracking-tight">Hi, ${Utils.esc(profile?.nickname || 'Operator')}</h1>
+              </div>
+              <button onclick="AppUI.navigate('focus')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 shadow-xs">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i> Focus
+              </button>
+            </div>
+
+            <!-- Effort / Execution / Outcome Strip -->
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-3">
+                <span class="text-[11px] text-slate-500 dark:text-zinc-400 block">Effort</span>
+                <span class="text-lg font-extrabold">${effortMinsToday}m</span>
+                <span class="text-[10px] text-emerald-500 block">Time invested</span>
+              </div>
+              <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-3">
+                <span class="text-[11px] text-slate-500 dark:text-zinc-400 block">Deep Focus</span>
+                <span class="text-lg font-extrabold">${focusMinsToday}m</span>
+                <span class="text-[10px] text-indigo-500 block">Goal ${settings.dailyFocusGoalMinutes}m</span>
+              </div>
+              <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-3">
+                <span class="text-[11px] text-slate-500 dark:text-zinc-400 block">Execution</span>
+                <span class="text-lg font-extrabold">${execPct}%</span>
+                <span class="text-[10px] text-slate-400 block">${doneTodayTasks.length}/${execDenom} tasks</span>
+              </div>
+            </div>
+
+            <!-- Quick Task Capture -->
+            <form onsubmit="Actions.quickAddTask(event)" class="flex gap-2">
+              <input id="quick-task-input" type="text" placeholder="Quick add priority task for today..." class="flex-1 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold">
+                + Add
+              </button>
+            </form>
+
+            <!-- Quick Module Tiles -->
+            <div class="grid grid-cols-4 gap-2">
+              <button onclick="AppUI.navigate('habits')" class="flex flex-col items-center p-2.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800">
+                <i data-lucide="flame" class="w-4 h-4 text-emerald-500 mb-1"></i>
+                <span class="text-[11px] font-semibold">Habits</span>
+                <span class="text-[10px] text-slate-400">${activeHabits.length}</span>
+              </button>
+              <button onclick="AppUI.navigate('trackers')" class="flex flex-col items-center p-2.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800">
+                <i data-lucide="layers" class="w-4 h-4 text-violet-500 mb-1"></i>
+                <span class="text-[11px] font-semibold">Trackers</span>
+                <span class="text-[10px] text-slate-400">${activeTrackers.length}</span>
+              </button>
+              <button onclick="AppUI.navigate('journal')" class="flex flex-col items-center p-2.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800">
+                <i data-lucide="book-open" class="w-4 h-4 text-amber-500 mb-1"></i>
+                <span class="text-[11px] font-semibold">Journal</span>
+                <span class="text-[10px] text-slate-400">${State.data.journalEntries.length}</span>
+              </button>
+              <button onclick="State.progressSubTab='gallery';AppUI.navigate('progress')" class="flex flex-col items-center p-2.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800">
+                <i data-lucide="image" class="w-4 h-4 text-sky-500 mb-1"></i>
+                <span class="text-[11px] font-semibold">Gallery</span>
+                <span class="text-[10px] text-slate-400">${State.data.attachments.length}</span>
+              </button>
+            </div>
+
+            <!-- Habit Checklist (Minimum vs Ideal) -->
+            <section class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold flex items-center gap-1.5">
+                  <i data-lucide="flame" class="w-4 h-4 text-emerald-500"></i> Habits (Minimum vs Ideal)
+                </h2>
+                <button onclick="AppUI.navigate('habits')" class="text-xs font-semibold text-indigo-500">Manage →</button>
+              </div>
+              ${
+                activeHabits.length === 0
+                  ? `<p class="text-xs text-slate-500 dark:text-zinc-400">No habits yet. <button onclick="AppUI.navigate('habits')" class="text-indigo-500 font-semibold underline">Create your first habit</button> with a Minimum Viable Target.</p>`
+                  : activeHabits
+                      .slice(0, 4)
+                      .map((h) => {
+                        const val = todayHabitTotals.get(h.id) || 0;
+                        const badge =
+                          val >= h.idealTarget
+                            ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-semibold">Ideal</span>'
+                            : val >= h.minimumTarget
+                            ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 font-semibold">Min Met</span>'
+                            : '';
+                        return `
+                          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60">
+                            <div class="min-w-0">
+                              <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-semibold truncate">${Utils.esc(h.name)}</span>
+                                ${badge}
+                              </div>
+                              <span class="text-[11px] text-slate-500 dark:text-zinc-400">${val} / ${h.minimumTarget} min · ${h.idealTarget} ${Utils.esc(h.unit)} ideal</span>
+                            </div>
+                            <button onclick="Actions.quickLogHabit('${h.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold shrink-0">+Log</button>
+                          </div>`;
+                      })
+                      .join('')
+              }
+            </section>
+
+            <!-- Universal Trackers Quick Log -->
+            ${
+              activeTrackers.length > 0
+                ? `<section class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                      <h2 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="layers" class="w-4 h-4 text-violet-500"></i> Universal Trackers</h2>
+                      <button onclick="AppUI.navigate('trackers')" class="text-xs font-semibold text-indigo-500">Builder →</button>
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                      ${activeTrackers
+                        .map(
+                          (tr) => `
+                        <button onclick="Actions.openTrackerLogModal('${tr.id}')" class="shrink-0 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/60 px-3 py-2 text-left hover:border-indigo-500">
+                          <span class="text-xs font-bold block">${Utils.esc(tr.name)}</span>
+                          <span class="text-[10px] uppercase text-slate-400">${Utils.esc(tr.primaryMethod.replace('_', ' '))}</span>
+                        </button>`
+                        )
+                        .join('')}
+                    </div>
+                  </section>`
+                : ''
+            }
+
+            <!-- Today's Priority Tasks -->
+            <section class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="check-square" class="w-4 h-4 text-indigo-500"></i> Today's Priorities</h2>
+                <button onclick="AppUI.navigate('tasks')" class="text-xs font-semibold text-indigo-500">All (${tasks.length}) →</button>
+              </div>
+              ${
+                todayTasks.length === 0
+                  ? `<p class="text-xs text-slate-500 dark:text-zinc-400">No pending tasks due today.</p>`
+                  : todayTasks
+                      .slice(0, 5)
+                      .map(
+                        (t) => `
+                      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60">
+                        <button onclick="Actions.toggleTaskDone('${t.id}')" class="flex items-center gap-2 text-left flex-1 min-w-0">
+                          <i data-lucide="circle" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                          <span class="text-xs font-medium truncate">${Utils.esc(t.title)}</span>
+                        </button>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-zinc-700">${Utils.esc(t.priority)}</span>
+                      </div>`
+                      )
+                      .join('')
+              }
+            </section>
+
+            <!-- 7-Day Effort vs Focus Chart -->
+            <section class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold">7-Day Effort (Indigo) vs Focus (Green)</h2>
+                <button onclick="AppUI.navigate('progress')" class="text-xs font-semibold text-indigo-500">Analytics</button>
+              </div>
+              ${Charts.barChart(weekRows)}
+            </section>
+
+            <!-- Personal Assistant Local Insights -->
+            <section class="rounded-2xl bg-indigo-500/10 border border-indigo-500/25 p-4 space-y-1.5">
+              <div class="text-xs font-bold text-indigo-600 dark:text-indigo-300 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4"></i> Local Productivity Insights
+              </div>
+              ${insights.map((tip) => `<p class="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">• ${Utils.esc(tip)}</p>`).join('')}
+            </section>
+          </div>
+        `;
+      },
+
+      // -----------------------------------------------------------------------
+      // VIEW B: TASKS (List & Kanban + Effort/Execution/Outcome)
+      // -----------------------------------------------------------------------
+      viewTasks() {
+        const { tasks, goals, projects, settings } = State.data;
+        const filtered = tasks.filter((t) => {
+          if (!State.taskSearch.trim()) return true;
+          const q = State.taskSearch.toLowerCase();
+          return t.title.toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q);
+        });
+
+        const renderTaskCard = (t) => {
+          const g = goals.find((x) => x.id === t.goalId);
+          const p = projects.find((x) => x.id === t.projectId);
+          return `
+            <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-3.5 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <button onclick="Actions.toggleTaskDone('${t.id}')" class="flex items-start gap-2.5 text-left flex-1 min-w-0">
+                  <i data-lucide="${t.status === 'done' ? 'check-circle-2' : 'circle'}" class="w-4 h-4 ${t.status === 'done' ? 'text-emerald-500' : 'text-slate-400'} mt-0.5 shrink-0"></i>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold ${t.status === 'done' ? 'line-through text-slate-400' : ''}">${Utils.esc(t.title)}</p>
+                    ${t.description ? `<p class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">${Utils.esc(t.description)}</p>` : ''}
+                  </div>
+                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="Actions.openTaskModal('${t.id}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-400"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="Actions.deleteTask('${t.id}')" class="p-1.5 rounded-lg hover:bg-red-500/10 text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 font-semibold">${Utils.esc(t.priority)}</span>
+                <span>Plan: ${t.estimatedMinutes}m · Actual: ${t.actualMinutes}m</span>
+                ${t.dueDate ? `<span>· Due ${Utils.formatDate(t.dueDate, settings.dateFormat)}</span>` : ''}
+                ${g ? `<span class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400">Goal: ${Utils.esc(g.title)}</span>` : ''}
+                ${p ? `<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400">Proj: ${Utils.esc(p.title)}</span>` : ''}
+              </div>
+              ${
+                t.status !== 'done'
+                  ? `<div class="flex justify-end"><button onclick="Actions.postponeTask('${t.id}')" class="text-[11px] text-slate-400 hover:text-indigo-400">Move to tomorrow →</button></div>`
+                  : ''
+              }
+            </div>`;
+        };
+
+        return `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h1 class="text-xl font-extrabold">Tasks</h1>
+                <p class="text-xs text-slate-500">Planned vs Actual effort &amp; outcomes</p>
+              </div>
+              <button onclick="Actions.openTaskModal()" class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
+                <i data-lucide="plus" class="w-4 h-4"></i> New Task
+              </button>
+            </div>
+
+            <div class="flex gap-2">
+              <button onclick="State.taskView='list';AppUI.render()" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${State.taskView === 'list' ? 'bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-900' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800'}">List</button>
+              <button onclick="State.taskView='kanban';AppUI.render()" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${State.taskView === 'kanban' ? 'bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-900' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800'}">Kanban</button>
+              <input type="text" value="${Utils.esc(State.taskSearch)}" oninput="State.taskSearch=this.value;AppUI.render()" placeholder="Search tasks..." class="flex-1 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-3 py-1.5 text-xs" />
+            </div>
+
+            ${
+              filtered.length === 0
+                ? `<div class="rounded-2xl border border-dashed border-slate-300 dark:border-zinc-800 p-6 text-center space-y-2">
+                    <p class="text-sm font-semibold">No tasks found</p>
+                    <p class="text-xs text-slate-500">Create tasks with estimated duration, actual effort, subtasks, and goal/project links.</p>
+                    <button onclick="Actions.openTaskModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">+ Create First Task</button>
+                  </div>`
+                : State.taskView === 'kanban'
+                ? ['todo', 'in_progress', 'done', 'backlog']
+                    .map((col) => {
+                      const colItems = filtered.filter((x) => x.status === col);
+                      return `
+                        <div class="rounded-2xl bg-slate-100/70 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 p-3 space-y-2">
+                          <div class="flex justify-between text-xs font-bold uppercase text-slate-400">
+                            <span>${col.replace('_', ' ')}</span><span>${colItems.length}</span>
+                          </div>
+                          ${colItems.map(renderTaskCard).join('')}
+                        </div>`;
+                    })
+                    .join('')
+                : `<div class="space-y-2.5">${filtered.map(renderTaskCard).join('')}</div>`
+            }
+          </div>
+        `;
+      },
+
+      // -----------------------------------------------------------------------
+      // VIEW C: HABITS (Minimum Viable vs Ideal + Consistency % + Streaks)
+      // -----------------------------------------------------------------------
+      viewHabits() {
+        const activeHabits = State.data.habits.filter((h) => !h.archived);
+        return `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h1 class="text-xl font-extrabold">Habits &amp; Consistency</h1>
+                <p class="text-xs text-slate-500">Minimum viable &amp; ideal targets · Recovery friendly</p>
+              </div>
+              <button onclick="Actions.openHabitModal()" class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
+                <i data-lucide="plus" class="w-4 h-4"></i> New Habit
+              </button>
+            </div>
+
+            ${
+              activeHabits.length === 0
+                ? `<div class="rounded-2xl border border-dashed border-slate-300 dark:border-zinc-800 p-6 text-center space-y-2">
+                    <p class="text-sm font-semibold">No habits configured</p>
+                    <p class="text-xs text-slate-500">Set a Minimum Viable Target (e.g., 5m reading) alongside an Ideal Target (30m) so busy days still count.</p>
+                    <button onclick="Actions.openHabitModal()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">+ Create Habit</button>
+                  </div>`
+                : activeHabits
+                    .map((h) => {
+                      const st = State.computeHabitStats(h, 30);
+                      return `
+                        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 space-y-3">
+                          <div class="flex items-start justify-between gap-2">
+                            <div>
+                              <h3 class="text-sm font-bold">${Utils.esc(h.name)}</h3>
+                              <p class="text-[11px] text-slate-500">Min: ${h.minimumTarget} ${Utils.esc(h.unit)} · Ideal: ${h.idealTarget} ${Utils.esc(h.unit)} · ${Utils.esc(h.frequency)}</p>
+                            </div>
+                            <div class="flex items-center gap-1">
+                              <button onclick="Actions.openHabitLogModal('${h.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Log</button>
+                              <button onclick="Actions.openHabitModal('${h.id}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-400"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
+                              <button onclick="Actions.archiveHabit('${h.id}')" class="p-1.5 rounded-lg hover:bg-red-500/10 text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                          </div>
+                          <div class="grid grid-cols-4 gap-2 text-center bg-slate-50 dark:bg-zinc-800/60 p-2.5 rounded-xl">
+                            <div><span class="text-[10px] text-slate-400 block">30d Rate</span><span class="text-xs font-bold">${st.completionRate}%</span></div>
+                            <div><span class="text-[10px] text-slate-400 block">Consistency</span><span class="text-xs font-bold text-emerald-500">${st.consistency}%</span></div>
+                            <div><span class="text-[10px] text-slate-400 block">Streak/Best</span><span class="text-xs font-bold">${st.currentStreak}d / ${st.bestStreak}d</span></div>
+                            <div><span class="text-[10px] text-slate-400 block">30d Effort</span><span class="text-xs font-bold text-indigo-400">${st.totalEffort}m</span></div>
+                          </div>
+                        </div>`;
+                    })
+                    .join('')
+            }
+          </div>
+        `;
+      },
+
+      // -----------------------------------------------------------------------
+      // VIEW D: UNIVERSAL TRACKER BUILDER
+      // -----------------------------------------------------------------------
+      viewTrackers() {
+        const today = Utils.todayStr();
+        const active = State.data.trackers.filter((t) => !t.archived);
+        return `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h1 class="text-xl font-extrabold">Universal Trackers</h1>
+                <p class="text-xs text-slate-500">Boolean, Numeric, Duration, Checklist, Rating, Time-Window, Evidence</p>
+              </div>
+              <button onclick="Actions.openTrackerBuilderModal()" class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold">
+                <i data-lucide="plus" class="w-4 h-4"></i> Build Tracker
+              </button>
+            </div>
+
+            ${
+              active.length === 0
+                ? `<div class="rounded-2xl border border-dashed border-slate-300 dark:border-zinc-800 p-6 text-center space-y-2">
+                    <p class="text-sm font-semibold">No custom trackers yet</p>
+                    <p class="text-xs text-slate-500">Create trackers for reading, coding, workouts, water, sleep windows, or routines—recording effort, execution, and outcome separately.</p>
+                    <button onclick="Actions.openTrackerBuilderModal()" class="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold">+ Build First Tracker</button>
+                  </div>`
+                : active
+                    .map((tr) => {
+                      const logs = State.data.activityLogs.filter((l) => l.trackerId === tr.id);
+                      const todayCount = logs.filter((l) => l.date === today).length;
+                      return `
+                        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 space-y-2.5">
+                          <div class="flex items-start justify-between gap-2">
+                            <div>
+                              <div class="flex items-center gap-2">
+                                <h3 class="text-sm font-bold">${Utils.esc(tr.name)}</h3>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-400 font-semibold">${Utils.esc(tr.primaryMethod.replace('_', ' '))}</span>
+                              </div>
+                              <p class="text-xs text-slate-500 mt-0.5">Target: ${tr.targetValue ?? '-'} ${Utils.esc(tr.unit)} · ${Utils.esc(tr.frequency)}</p>
+                            </div>
+                            <div class="flex items-center gap-1">
+                              <button onclick="Actions.openTrackerLogModal('${tr.id}')" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Log Entry</button>
+                              <button onclick="Actions.archiveTracker('${tr.id}')" class="p-1.5 rounded-lg hover:bg-red-500/10 text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                          </div>
+                          <div class="text-[11px] text-slate-400 flex justify-between pt-1 border-t border-slate-100 dark:border-zinc-800">
+                            <span>Today logs: ${todayCount}</span>
+                            <span>Total historical logs: ${logs.length}</span>
+                          </div>
+                        </div>`;
+                    })
+                    .join('')
+            }
+          </div>
+        `;
+      },
+
+      // -----------------------------------------------------------------------
+      // VIEW E: DEEP WORK & FOCUS TIMER (Timestamp-Accurate)
+      // -----------------------------------------------------------------------
+      viewFocus() {
+        const tm = State.timer;
+        const elapsedMs = tm.accumulatedMs + (tm.running && tm.startMs ? Math.max(0, Date.now() - tm.startMs) : 0);
+        const plannedMs = tm.plannedMinutes * 60 * 1000;
+        const remainingMs = Math.max(0, plannedMs - elapsedMs);
+        const fmtClock = (ms) => {
+          const sec = Math.floor(ms / 1000);
+          return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+        };
+        const elapsedMin = Math.max(1, Math.round(elapsedMs / 60000));
+        const completedSessions = State.data.focusSessions.filter((s) => s.completed && !s.isBreak);
+        const todayMins = completedSessions
+          .filter((s) => s.date === Utils.todayStr())
+          .reduce((a, b) => a + b.actualMinutes, 0);
+
+        return `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h1 class="text-xl font-extrabold">Deep Work &amp; Focus</h1>
+                <p class="text-xs text-slate-500">Timestamp-accurate when locked or backgrounded</p>
+              </div>
+              <button onclick="Actions.openManualFocusModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 text-xs font-semibold">+ Manual Log</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+                ${[15, 25, 30, 45, 60]
+                  .map(
+                    (m) => `
+                  <button onclick="TimerController.setDuration(${m})" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold ${tm.plannedMinutes === m ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800'}">
+                    ${m}m
+                  </button>`
+                  )
+                  .join('')}
+              </div>
+              <button onclick="TimerController.toggleBreak()" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${tm.isBreak ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-100 dark:bg-zinc-800'}">
+                ${tm.isBreak ? 'Break Mode' : 'Focus Mode'}
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-slate-500">Custom (min):</span>
+              <input id="custom-timer-min" type="number" min="1" max="360" value="${tm.plannedMinutes}" class="w-20 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5" />
+              <button onclick="TimerController.setDuration(Number(document.getElementById('custom-timer-min').value)||25)" class="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-zinc-800 font-semibold">Set</button>
+            </div>
+
+            <div class="rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-6 text-center space-y-4">
+              <input type="text" value="${Utils.esc(tm.title)}" oninput="State.timer.title=this.value" class="w-full text-center text-sm font-semibold bg-transparent focus:outline-none" />
+              <div id="focus-clock-display" class="text-5xl font-extrabold tracking-tight tabular-nums">${fmtClock(remainingMs)}</div>
+              <p id="focus-elapsed-display" class="text-xs text-slate-400">Elapsed: ${fmtClock(elapsedMs)} · Planned: ${tm.plannedMinutes}m</p>
+
+              <div class="flex items-center justify-center gap-2.5">
+                ${
+                  !tm.running
+                    ? `<button onclick="TimerController.start()" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-indigo-600 text-white text-sm font-semibold"><i data-lucide="play" class="w-4 h-4"></i> ${tm.accumulatedMs > 0 ? 'Resume' : 'Start'}</button>`
+                    : `<button onclick="TimerController.pause()" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-amber-500 text-white text-sm font-semibold"><i data-lucide="pause" class="w-4 h-4"></i> Pause</button>`
+                }
+                <button onclick="TimerController.reset()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-sm font-semibold"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset</button>
+              </div>
+
+              <div class="flex items-center justify-center gap-3 pt-2 border-t border-slate-100 dark:border-zinc-800 text-xs">
+                <span class="text-slate-400">Distractions: <strong>${tm.distractions}</strong></span>
+                <button type="button" onclick="State.timer.distractions++;AppUI.render()" class="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-400 font-semibold">+ Distraction</button>
+              </div>
+            </div>
+
+            <!-- Checkbox Session Completion Form -->
+            <form onsubmit="TimerController.completeSession(event)" class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 space-y-3">
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold cursor-pointer">
+                <input id="focus-complete-checkbox" type="checkbox" class="w-4 h-4 rounded" />
+                Complete ${tm.plannedMinutes}-minute focus session (${elapsedMin}m elapsed)
+              </label>
+
+              <div class="grid grid-cols-2 gap-2">
+                <select id="focus-task-select" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-2 text-xs">
+                  <option value="">Link Task (Optional)</option>
+                  ${State.data.tasks.map((t) => `<option value="${t.id}">${Utils.esc(t.title)}</option>`).join('')}
+                </select>
+                <input id="focus-rating-input" type="number" min="1" max="10" value="8" placeholder="Focus Rating 1-10" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-2 text-xs" />
+              </div>
+              <input id="focus-outcome-input" type="text" placeholder="Outcome summary (what did you accomplish?)" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Mark Session Complete &amp; Save</button>
+            </form>
+
+            <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 space-y-2">
+              <h3 class="text-xs font-bold">Focus History (${todayMins}m today · ${completedSessions.length} sessions total)</h3>
+              ${
+                completedSessions.length === 0
+                  ? `<p class="text-xs text-slate-500">No completed sessions yet.</p>`
+                  : completedSessions
+                      .slice(0, 6)
+                      .map(
+                        (s) => `
+                      <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-zinc-800/60 text-xs">
+                        <div>
+                          <span class="font-semibold block">${Utils.esc(s.title)}</span>
+                          <span class="text-[10px] text-slate-400">${Utils.formatDate(s.date, State.data.settings.dateFormat)} · Distractions: ${s.distractionCount}</span>
+                        </div>
+                        <span class="font-bold text-indigo-400">${s.actualMinutes}m</span>
+                      </div>`
+                      )
+                      .join('')
+              }
+            </div>
+          </div>
+        `;
+      },
+
+      // -----------------------------------------------------------------------
+      // VIEW F: PROGRESS (Analytics, Goals, Projects & Milestones, Evidence Gallery)
+      // -----------------------------------------------------------------------
+      viewProgress() {
+        const sub = State.progressSubTab;
+        const today = Utils.todayStr();
+        const { goals, projects, milestones, tasks, activityLogs, habitLogs, focusSessions, attachments, settings } = State.data;
+
+        let subHtml = '';
+        if (sub === 'analytics') {
+          const days = State.analyticsRange === '7d' ? 7 : State.analyticsRange === '30d' ? 14 : 30;
+          const rows = [];
+          for (let i = days - 1; i >= 0; i--) {
+            const d = Utils.addDays(today, -i);
+            const eff =
+              activityLogs.filter((l) => l.date === d).reduce((a, b) => a + (Number(b.effortMinutes) || 0), 0) +
+              habitLogs.filter((l) => l.date === d).reduce((a, b) => a + (Number(b.effortMinutes) || 0), 0);
+            const foc = focusSessions
+              .filter((s) => s.date === d && s.completed && !s.isBreak)
+              .reduce((a, b) => a + (Number(b.actualMinutes) || 0), 0);
+            rows.push({ date: d, label: d.slice(5), effort: eff, focus: foc, active: eff + foc > 0 });
+          }
+          const coverage = Math.round((rows.filter((r) => r.active).length / Math.max(1, rows.length)) * 100);
+          const execSegments = [
+            { name: 'Completed', value: activityLogs.filter((l) => l.executionStatus === 'completed').length, color: '#10b981' },
+            { name: 'Partial Progress', value: activityLogs.filter((l) => l.executionStatus === 'partial').length, color: '#6366f1' },
+            { name: 'Not Done', value: activityLogs.filter((l) => l.executionStatus === 'not_completed').length, color: '#f59e0b' },
+          ].filter((x) => x.value > 0);
+
+          subHtml =
+            activityLogs.length + habitLogs.length + focusSessions.length === 0
+              ? `<div class="rounded-2xl border border-dashed border-slate-300 dark:border-zinc-800 p-6 text-center space-y-2">
+                  <p class="text-sm font-semibold">No recorded analytics yet</p>
+                  <p class="text-xs text-slate-500">All charts are generated strictly from real IndexedDB records—no hardcoded sample data is shown.</p>
+                </div>`
+              : `<div class="space-y-4">
+                  <div class="flex items-center justify-between text-xs">
+                    <div class="flex gap-1">
+                      ${['7d', '30d', '90d']
+                        .map(
+                          (r) => `<button onclick="State.analyticsRange='${r}';AppUI.render()" class="px-2.5 py-1 rounded-lg font-semibold ${State.analyticsRange === r ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-zinc-800'}">${r.toUpperCase()}</button>`
+                        )
+                        .join('')}
+                    </div>
+                    <span class="text-slate-400">Tracking coverage: <strong>${coverage}%</strong></span>
+                  </div>
+
+                  <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2">
+                    <h3 class="text-xs font-bold">Effort (Indigo) vs Deep Focus (Green)</h3>
+                    ${Charts.barChart(rows)}
+                  </div>
+
+                  ${
+                    execSegments.length > 0
+                      ? `<div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2">
+                          <h3 class="text-xs font-bold">Execution Breakdown (Partial Progress Recognized)</h3>
+                          ${Charts.donutChart(execSegments)}
+                        </div>`
+                      : ''
+                  }
+
+                  <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2">
+                    <h3 class="text-xs font-bold">Activity Heatmap (Unrecorded days ≠ failure)</h3>
+                    <div class="grid grid-cols-7 gap-1.5">
+                      ${rows
+                        .map(
+                          (r) => `<div title="${r.date}: ${r.effort}m effort, ${r.focus}m focus" class="h-7 rounded-lg flex items-center justify-center text-[10px] font-semibold ${
+                            r.effort + r.focus > 30
+                              ? 'bg-emerald-500 text-white'
+                              : r.active
+                              ? 'bg-emerald-500/30 text-emerald-200'
+                              : 'bg-slate-100 dark:bg-zinc-800 text-slate-400'
+                          }">${r.date.slice(-2)}</div>`
+                        )
+                        .join('')}
+                    </div>
+                  </div>
+                </div>`;
+        } else if (sub === 'goals') {
+          subHtml = `
+            <div class="space-y-4">
+              <form onsubmit="Actions.createGoal(event)" class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2.5">
+                <h3 class="text-xs font-bold">Create Goal (Goal → Project → Milestone → Task)</h3>
+                <input id="goal-title-in" type="text" required placeholder="e.g., Become a full-stack mobile engineer" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+                <div class="grid grid-cols-3 gap-2">
+                  <select id="goal-horizon-in" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2 py-2 text-xs">
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly" selected>Monthly</option>
+                    <option value="yearly">Yearly</option>
+                    <option value="long_term">Long-Term</option>
+                  </select>
+                  <input id="goal-target-in" type="number" value="100" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-2 text-xs" />
+                  <input id="goal-unit-in" type="text" value="%" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-2 text-xs" />
+                </div>
+                <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Add Goal</button>
+              </form>
+              ${goals
+                .map((g) => {
+                  const pct = g.targetValue ? Math.min(100, Math.round((g.currentValue / g.targetValue) * 100)) : 0;
+                  return `
+                    <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2">
+                      <div class="flex justify-between items-center">
+                        <div>
+                          <span class="text-[10px] uppercase font-bold text-indigo-400">${Utils.esc(g.horizon)}</span>
+                          <h4 class="text-sm font-bold">${Utils.esc(g.title)}</h4>
+                        </div>
+                        <span class="text-xs font-bold">${pct}%</span>
+                      </div>
+                      <div class="h-2 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${pct}%"></div></div>
+                      <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-400">${g.currentValue} / ${g.targetValue} ${Utils.esc(g.unit)}</span>
+                        <button onclick="Actions.incrementGoal('${g.id}', 10)" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-400 font-semibold">+10 ${Utils.esc(g.unit)}</button>
+                      </div>
+                    </div>`;
+                })
+                .join('')}
+            </div>`;
+        } else if (sub === 'projects') {
+          subHtml = `
+            <div class="space-y-4">
+              <form onsubmit="Actions.createProject(event)" class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2">
+                <h3 class="text-xs font-bold">New Project</h3>
+                <input id="proj-title-in" type="text" required placeholder="Project title..." class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+                <select id="proj-goal-in" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs">
+                  <option value="">Parent Goal (Optional)</option>
+                  ${goals.map((g) => `<option value="${g.id}">${Utils.esc(g.title)}</option>`).join('')}
+                </select>
+                <button type="submit" class="w-full py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold">Create Project</button>
+              </form>
+              ${projects
+                .map((p) => {
+                  const pMs = milestones.filter((m) => m.projectId === p.id);
+                  const pTasks = tasks.filter((t) => t.projectId === p.id);
+                  const pct = pMs.length ? Math.round((pMs.filter((m) => m.completed).length / pMs.length) * 100) : 0;
+                  return `
+                    <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2.5">
+                      <div class="flex justify-between items-center">
+                        <h4 class="text-sm font-bold">${Utils.esc(p.title)}</h4>
+                        <span class="text-xs font-semibold text-sky-400">${pct}% · ${pTasks.length} tasks</span>
+                      </div>
+                      <div class="space-y-1">
+                        ${pMs
+                          .map(
+                            (m) => `<button onclick="Actions.toggleMilestone('${m.id}')" class="flex items-center gap-2 text-xs w-full text-left py-0.5">
+                              <i data-lucide="${m.completed ? 'check-circle-2' : 'circle'}" class="w-3.5 h-3.5 ${m.completed ? 'text-emerald-500' : 'text-slate-400'}"></i>
+                              <span class="${m.completed ? 'line-through text-slate-400' : ''}">${Utils.esc(m.title)}</span>
+                            </button>`
+                          )
+                          .join('')}
+                      </div>
+                      <form onsubmit="Actions.addMilestone(event, '${p.id}')" class="flex gap-1.5 pt-1">
+                        <input name="msTitle" type="text" placeholder="Add milestone..." class="flex-1 rounded-lg bg-slate-100 dark:bg-zinc-800 px-2.5 py-1.5 text-xs" />
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 dark:bg-zinc-700 text-white text-xs font-semibold">+Add</button>
+                      </form>
+                    </div>`;
+                })
+                .join('')}
+            </div>`;
+        } else if (sub === 'gallery') {
+          subHtml = `
+            <div class="space-y-4">
+              <form onsubmit="Actions.uploadEvidence(event)" class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2.5">
+                <div class="flex justify-between items-center">
+                  <h3 class="text-xs font-bold">Upload Visual Evidence (IndexedDB Blob)</h3>
+                  <button type="button" onclick="State.galleryCompare=!State.galleryCompare;AppUI.render()" class="text-xs font-semibold text-indigo-400">${State.galleryCompare ? 'Grid View' : 'Before/After'}</button>
+                </div>
+                <input id="evidence-file-in" type="file" accept="image/*" required class="w-full text-xs text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-500/15 file:text-indigo-400" />
+                <input id="evidence-caption-in" type="text" placeholder="Caption (e.g., Finished book, app screenshot, workout)" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="evidence-tags-in" type="text" placeholder="Tags (comma separated)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+                  <select id="evidence-ba-in" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-2 text-xs">
+                    <option value="none">Standard Evidence</option>
+                    <option value="before">Before</option>
+                    <option value="after">After</option>
+                  </select>
+                </div>
+                <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Save Photo Locally</button>
+              </form>
+
+              ${
+                attachments.length === 0
+                  ? `<p class="text-xs text-center text-slate-500 py-4">No images uploaded yet. Photos are compressed and stored locally in IndexedDB.</p>`
+                  : State.galleryCompare
+                  ? `<div class="grid grid-cols-2 gap-2.5">
+                      <div class="space-y-2"><span class="text-xs font-bold text-slate-400 block">Before</span>${attachments
+                        .filter((a) => a.isBeforeAfterTag === 'before')
+                        .map(
+                          (a) => `<div class="rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800"><img src="${State.objectUrls[a.id] || ''}" class="w-full h-32 object-cover" /><p class="p-2 text-[11px] truncate">${Utils.esc(a.caption || a.filename)}</p></div>`
+                        )
+                        .join('')}</div>
+                      <div class="space-y-2"><span class="text-xs font-bold text-emerald-400 block">After</span>${attachments
+                        .filter((a) => a.isBeforeAfterTag === 'after')
+                        .map(
+                          (a) => `<div class="rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800"><img src="${State.objectUrls[a.id] || ''}" class="w-full h-32 object-cover" /><p class="p-2 text-[11px] truncate">${Utils.esc(a.caption || a.filename)}</p></div>`
+                        )
+                        .join('')}</div>
+                    </div>`
+                  : `<div class="grid grid-cols-2 gap-2.5">
+                      ${attachments
+                        .map(
+                          (a) => `
+                        <div class="rounded-2xl overflow-hidden bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+                          <img src="${State.objectUrls[a.id] || ''}" alt="${Utils.esc(a.caption || a.filename)}" class="w-full h-32 object-cover" />
+                          <div class="p-2.5 space-y-1">
+                            <p class="text-xs font-semibold truncate">${Utils.esc(a.caption || a.filename)}</p>
+                            <div class="flex justify-between text-[10px] text-slate-400">
+                              <span>${Utils.formatDate(a.date, settings.dateFormat)}</span>
+                              <button onclick="Actions.deleteAttachment('${a.id}')" class="text-red-400">Delete</button>
+                            </div>
+                          </div>
+                        </div>`
+                        )
+                        .join('')}
+                    </div>`
+              }
+            </div>`;
+        }
+
+        return `
+          <div class="space-y-4">
+            <div>
+              <h1 class="text-xl font-extrabold">Progress &amp; Growth</h1>
+              <p class="text-xs text-slate-500">Real Analytics · Goals · Projects · Visual Evidence</p>
+            </div>
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+              ${[
+                { id: 'analytics', label: 'Analytics' },
+                { id: 'goals', label: 'Goals' },
+                { id: 'projects', label: 'Projects' },
+                { id: 'gallery', label: 'Gallery' },
+              ]
+                .map(
+                  (t) => `<button onclick="State.progressSubTab='${t.id}';AppUI.render()" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${sub === t.id ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800'}">${t.label}</button>`
+                )
+                .join('')}
+            </div>
+            ${subHtml}
+          </div>
+        `;
+      },
+
+      // -----------------------------------------------------------------------
+      // VIEW G: JOURNAL & DAILY REFLECTION
+      // -----------------------------------------------------------------------
+      viewJournal() {
+        const today = Utils.todayStr();
+        return `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h1 class="text-xl font-extrabold">Journal &amp; Reflection</h1>
+                <p class="text-xs text-slate-500">Daily review, mood, energy &amp; focus logs</p>
+              </div>
+              <button onclick="AppUI.navigate('more')" class="text-xs font-semibold text-indigo-400">← Back</button>
+            </div>
+
+            <form onsubmit="Actions.saveJournal(event)" class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2.5">
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div><label class="text-slate-400 block mb-1">Mood (1-10)</label><input id="j-mood" type="number" min="1" max="10" value="7" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-1.5" /></div>
+                <div><label class="text-slate-400 block mb-1">Energy (1-10)</label><input id="j-energy" type="number" min="1" max="10" value="7" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-1.5" /></div>
+                <div><label class="text-slate-400 block mb-1">Focus (1-10)</label><input id="j-focus" type="number" min="1" max="10" value="7" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-1.5" /></div>
+              </div>
+              <textarea id="j-accomplished" rows="2" placeholder="What did I accomplish today?" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs"></textarea>
+              <textarea id="j-learned" rows="2" placeholder="What did I learn?" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs"></textarea>
+              <input id="j-achievement" type="text" placeholder="What was my biggest achievement?" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+              <input id="j-distractions" type="text" placeholder="What distracted me?" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+              <input id="j-improvements" type="text" placeholder="What could I improve?" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+              <input id="j-tomorrow" type="text" placeholder="What should I do tomorrow?" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Save Reflection (${today})</button>
+            </form>
+
+            ${State.data.journalEntries
+              .map(
+                (j) => `
+              <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-1 text-xs">
+                <div class="flex justify-between font-bold">
+                  <span>${Utils.formatDate(j.date, State.data.settings.dateFormat)}</span>
+                  <span class="text-indigo-400">Mood ${j.moodRating} · Energy ${j.energyRating} · Focus ${j.focusRating}</span>
+                </div>
+                ${j.accomplished ? `<p><strong>Accomplished:</strong> ${Utils.esc(j.accomplished)}</p>` : ''}
+                ${j.learned ? `<p><strong>Learned:</strong> ${Utils.esc(j.learned)}</p>` : ''}
+                ${j.tomorrowPlan ? `<p><strong>Tomorrow:</strong> ${Utils.esc(j.tomorrowPlan)}</p>` : ''}
+              </div>`
+              )
+              .join('')}
+          </div>
+        `;
+      },
+
+      // -----------------------------------------------------------------------
+      // VIEW H: MORE, SETTINGS, DATA PORTABILITY (ZIP/JSON/CSV) & SUPABASE DOCS
+      // -----------------------------------------------------------------------
+      viewMoreAndSettings() {
+        const { profile, settings, goals, projects, milestones, tasks, habits, habitLogs, trackers, activityLogs, focusSessions, journalEntries, attachments } = State.data;
+        const totalRecords =
+          goals.length +
+          projects.length +
+          milestones.length +
+          tasks.length +
+          habits.length +
+          habitLogs.length +
+          trackers.length +
+          activityLogs.length +
+          focusSessions.length +
+          journalEntries.length +
+          attachments.length;
+        const imgBytes = attachments.reduce((a, b) => a + (b.sizeBytes || 0), 0);
+
+        return `
+          <div class="space-y-4">
+            <div>
+              <h1 class="text-xl font-extrabold">Profile, Settings &amp; Data</h1>
+              <p class="text-xs text-slate-500">Local IndexedDB · ZIP/JSON/CSV Backups · Supabase Ready</p>
+            </div>
+
+            <!-- Local Data Management -->
+            <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-3">
+              <div class="flex justify-between items-center">
+                <h2 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="hard-drive" class="w-4 h-4 text-indigo-500"></i> Local Storage Status</h2>
+                <span class="text-[11px] text-slate-400">Schema v${SCHEMA_VERSION}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 dark:bg-zinc-800/60 p-2.5 rounded-xl">
+                <div><span class="text-[10px] text-slate-400 block">Records</span><span class="text-sm font-bold">${totalRecords}</span></div>
+                <div><span class="text-[10px] text-slate-400 block">Images (${attachments.length})</span><span class="text-sm font-bold">${Utils.formatBytes(imgBytes)}</span></div>
+                <div><span class="text-[10px] text-slate-400 block">Browser Est.</span><span class="text-sm font-bold">${Utils.formatBytes(State.storageInfo.usage)}</span></div>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-400">Persistent Storage: <strong>${State.storageInfo.persisted ? 'Granted' : 'Best-effort'}</strong></span>
+                <button onclick="Actions.requestPersistStorage()" class="text-indigo-400 font-semibold">Request Persistent</button>
+              </div>
+              <p class="text-[11px] text-slate-400">${Utils.esc(PWAManager.swStatus)}</p>
+              <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+                <strong>Data Safety Notice:</strong> All personal data is stored locally on your device in IndexedDB. Clearing browser site data or resetting your phone can erase local records unless you export backups regularly.
+              </div>
+            </div>
+
+            <!-- Export / Backup (ZIP, JSON, CSV) -->
+            <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-3">
+              <h2 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="download" class="w-4 h-4 text-emerald-500"></i> Export &amp; Backup</h2>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="export-scope-sel" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-2 text-xs">
+                  <option value="complete">1. Complete Backup</option>
+                  <option value="tasks">2. Tasks Only</option>
+                  <option value="habits">3. Habits &amp; Logs</option>
+                  <option value="goals_projects">4. Goals &amp; Projects</option>
+                  <option value="activity_logs">5. Activity Logs</option>
+                  <option value="focus_sessions">6. Focus Sessions</option>
+                  <option value="journal">7. Journal Entries</option>
+                  <option value="attachments">8. Attachments &amp; Images</option>
+                  <option value="settings">9. Application Settings</option>
+                </select>
+                <select id="export-format-sel" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-2 text-xs">
+                  <option value="zip">ZIP Backup (manifest + data + media)</option>
+                  <option value="json">Structured JSON (.json)</option>
+                  <option value="csv">Tabular CSV (.csv)</option>
+                </select>
+              </div>
+              <button onclick="BackupManager.exportBackup(document.getElementById('export-scope-sel').value, document.getElementById('export-format-sel').value)" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
+                Download Backup
+              </button>
+              ${settings.lastExportAt ? `<p class="text-[11px] text-slate-400">Last export: ${new Date(settings.lastExportAt).toLocaleString()}</p>` : ''}
+            </div>
+
+            <!-- Import & Restore -->
+            <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-3">
+              <h2 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="upload" class="w-4 h-4 text-indigo-500"></i> Import &amp; Restore (.zip or .json)</h2>
+              <input id="import-backup-file" type="file" accept=".zip,.json,application/json,application/zip" onchange="Actions.handleImportPreview(this.files[0])" class="w-full text-xs text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-500/15 file:text-indigo-400" />
+              <div id="import-preview-box"></div>
+            </div>
+
+            <!-- Profile & Preferences -->
+            <form onsubmit="Actions.saveProfileAndSettings(event)" class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2.5">
+              <h2 class="text-sm font-bold">Profile &amp; Preferences</h2>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="set-name" type="text" value="${Utils.esc(profile?.name || '')}" placeholder="Name" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+                <input id="set-nick" type="text" value="${Utils.esc(profile?.nickname || '')}" placeholder="Nickname" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-xs" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-1">Default Timer (min)</label>
+                  <input id="set-timer" type="number" value="${settings.defaultTimerMinutes}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-1.5 text-xs" />
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-1">Daily Focus Goal (min)</label>
+                  <input id="set-focus-goal" type="number" value="${settings.dailyFocusGoalMinutes}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-1.5 text-xs" />
+                </div>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold">Save Preferences</button>
+            </form>
+
+            <!-- Future Supabase Migration Blueprint -->
+            <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 space-y-2">
+              <h2 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="git-branch" class="w-4 h-4 text-violet-500"></i> Future Supabase Migration Architecture</h2>
+              <p class="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                Active provider: <strong>${Utils.esc(Repo.name)}</strong>. Every record uses UUID primary keys, timestamps, and soft-deletion fields so you can migrate to Supabase PostgreSQL + Storage later without rebuilding the app.
+              </p>
+              <ul class="text-[11px] text-slate-400 space-y-1">
+                ${CloudStorageProviderStub.migrationSteps.map((s) => `<li>${Utils.esc(s)}</li>`).join('')}
+              </ul>
+            </div>
+          </div>
+        `;
+      },
+    };
+
+    // =========================================================================
+    // 8. TIMER CONTROLLER (Timestamp-accurate background operation)
+    // =========================================================================
+    const TimerController = {
+      setDuration(mins) {
+        this.reset();
+        State.timer.plannedMinutes = Math.max(1, mins);
+        AppUI.render();
+      },
+      toggleBreak() {
+        this.reset();
+        State.timer.isBreak = !State.timer.isBreak;
+        State.timer.plannedMinutes = State.timer.isBreak ? 5 : 25;
+        AppUI.render();
+      },
+      start() {
+        if (State.timer.running) return;
+        State.timer.running = true;
+        State.timer.startMs = Date.now();
+        State.timer.intervalId = setInterval(() => this.tick(), 500);
+        AppUI.render();
+      },
+      pause() {
+        if (!State.timer.running) return;
+        State.timer.accumulatedMs += Math.max(0, Date.now() - State.timer.startMs);
+        State.timer.startMs = null;
+        State.timer.running = false;
+        clearInterval(State.timer.intervalId);
+        AppUI.render();
+      },
+      reset() {
+        State.timer.running = false;
+        State.timer.startMs = null;
+        State.timer.accumulatedMs = 0;
+        State.timer.distractions = 0;
+        clearInterval(State.timer.intervalId);
+        AppUI.render();
+      },
+      tick() {
+        const elClock = document.getElementById('focus-clock-display');
+        const elElapsed = document.getElementById('focus-elapsed-display');
+        if (!elClock) return;
+        const elapsedMs = State.timer.accumulatedMs + (State.timer.running && State.timer.startMs ? Date.now() - State.timer.startMs : 0);
+        const rem = Math.max(0, State.timer.plannedMinutes * 60 * 1000 - elapsedMs);
+        const fmt = (ms) => {
+          const s = Math.floor(ms / 1000);
+          return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+        };
+        elClock.textContent = fmt(rem);
+        if (elElapsed) elElapsed.textContent = `Elapsed: ${fmt(elapsedMs)} · Planned: ${State.timer.plannedMinutes}m`;
+      },
+      async completeSession(e) {
+        e.preventDefault();
+        const checked = document.getElementById('focus-complete-checkbox')?.checked;
+        const elapsedMs = State.timer.accumulatedMs + (State.timer.running && State.timer.startMs ? Date.now() - State.timer.startMs : 0);
+        if (!checked && elapsedMs < 10000) {
+          AppUI.toast('Check the session completion box first (unfinished sessions are never auto-saved).', 'warning');
+          return;
+        }
+        const actualMin = elapsedMs > 0 ? Math.max(1, Math.round(elapsedMs / 60000)) : State.timer.plannedMinutes;
+        const taskId = document.getElementById('focus-task-select')?.value || null;
+        const rating = Number(document.getElementById('focus-rating-input')?.value) || 8;
+        const outcome = document.getElementById('focus-outcome-input')?.value || '';
+
+        await Repo.focusSessions.upsert({
+          title: State.timer.title || 'Focus Session',
+          date: Utils.todayStr(),
+          plannedMinutes: State.timer.plannedMinutes,
+          actualMinutes: actualMin,
+          completed: true,
+          isBreak: State.timer.isBreak,
+          distractionCount: State.timer.distractions,
+          focusRating: rating,
+          outcomeSummary: outcome,
+          taskId,
+        });
+
+        if (taskId && !State.timer.isBreak) {
+          const task = await Repo.tasks.getById(taskId);
+          if (task) {
+            await Repo.tasks.upsert({ id: task.id, actualMinutes: (task.actualMinutes || 0) + actualMin });
+          }
+        }
+
+        this.reset();
+        await State.reload();
+        AppUI.toast(`Recorded ${actualMin}m deep work session`);
+      },
+    };
+
+    // =========================================================================
+    // 9. USER ACTIONS & MODALS
+    // =========================================================================
+    const Actions = {
+      async quickAddTask(e) {
+        e.preventDefault();
+        const inp = document.getElementById('quick-task-input');
+        const title = inp?.value.trim();
+        if (!title) return;
+        await Repo.tasks.upsert({ title, dueDate: Utils.todayStr() });
+        inp.value = '';
+        await State.reload();
+        AppUI.toast('Task added');
+      },
+
+      async toggleTaskDone(id) {
+        const t = await Repo.tasks.getById(id);
+        if (!t) return;
+        const done = t.status !== 'done';
+        await Repo.tasks.upsert({ id, status: done ? 'done' : 'todo', completedAt: done ? Utils.nowISO() : null });
+        await State.reload();
+        AppUI.toast(done ? 'Task completed' : 'Task reopened');
+      },
+
+      async postponeTask(id) {
+        const t = await Repo.tasks.getById(id);
+        if (!t) return;
+        const nextDue = Utils.addDays(t.dueDate || Utils.todayStr(), 1);
+        await Repo.tasks.upsert({ id, dueDate: nextDue, postponedCount: (t.postponedCount || 0) + 1 });
+        await State.reload();
+        AppUI.toast('Moved to tomorrow');
+      },
+
+      deleteTask(id) {
+        AppUI.confirm({
+          title: 'Delete Task?',
+          description: 'This task will be soft-deleted and remains recoverable from exported backups.',
+          confirmLabel: 'Delete',
+          onConfirm: async () => {
+            await Repo.tasks.softDelete(id);
+            await State.reload();
+            AppUI.toast('Task deleted');
+          },
+        });
+      },
+
+      async openTaskModal(id = null) {
+        const t = id ? await Repo.tasks.getById(id) : null;
+        AppUI.openModal(
+          t ? 'Edit Task' : 'New Task',
+          `<form onsubmit="Actions.saveTaskForm(event, '${id || ''}')" class="space-y-3 text-xs">
+            <input name="title" type="text" required value="${Utils.esc(t?.title || '')}" placeholder="Task title *" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-sm" />
+            <textarea name="description" rows="2" placeholder="Description" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2">${Utils.esc(t?.description || '')}</textarea>
+            <div class="grid grid-cols-2 gap-2">
+              <select name="status" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2">
+                <option value="todo" ${t?.status === 'todo' ? 'selected' : ''}>To Do</option>
+                <option value="in_progress" ${t?.status === 'in_progress' ? 'selected' : ''}>In Progress</option>
+                <option value="done" ${t?.status === 'done' ? 'selected' : ''}>Done</option>
+                <option value="backlog" ${t?.status === 'backlog' ? 'selected' : ''}>Backlog</option>
+              </select>
+              <select name="priority" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2">
+                <option value="low" ${t?.priority === 'low' ? 'selected' : ''}>Low</option>
+                <option value="medium" ${!t || t?.priority === 'medium' ? 'selected' : ''}>Medium</option>
+                <option value="high" ${t?.priority === 'high' ? 'selected' : ''}>High</option>
+                <option value="urgent" ${t?.priority === 'urgent' ? 'selected' : ''}>Urgent</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div><label class="text-slate-400 block mb-1">Due Date</label><input name="dueDate" type="date" value="${t?.dueDate || Utils.todayStr()}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-2 py-1.5" /></div>
+              <div><label class="text-slate-400 block mb-1">Planned (m)</label><input name="estimatedMinutes" type="number" value="${t?.estimatedMinutes ?? 30}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-2 py-1.5" /></div>
+              <div><label class="text-slate-400 block mb-1">Actual (m)</label><input name="actualMinutes" type="number" value="${t?.actualMinutes ?? 0}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-2 py-1.5" /></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select name="goalId" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-2">
+                <option value="">Goal (Optional)</option>
+                ${State.data.goals.map((g) => `<option value="${g.id}" ${t?.goalId === g.id ? 'selected' : ''}>${Utils.esc(g.title)}</option>`).join('')}
+              </select>
+              <select name="projectId" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-2">
+                <option value="">Project (Optional)</option>
+                ${State.data.projects.map((p) => `<option value="${p.id}" ${t?.projectId === p.id ? 'selected' : ''}>${Utils.esc(p.title)}</option>`).join('')}
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold">Save Task</button>
+          </form>`
+        );
+      },
+
+      async saveTaskForm(e, id) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const status = fd.get('status');
+        await Repo.tasks.upsert({
+          ...(id ? { id } : {}),
+          title: String(fd.get('title')).trim(),
+          description: String(fd.get('description') || '').trim(),
+          status,
+          priority: fd.get('priority'),
+          dueDate: fd.get('dueDate') || null,
+          estimatedMinutes: Number(fd.get('estimatedMinutes')) || 0,
+          actualMinutes: Number(fd.get('actualMinutes')) || 0,
+          goalId: fd.get('goalId') || null,
+          projectId: fd.get('projectId') || null,
+          completedAt: status === 'done' ? Utils.nowISO() : null,
+        });
+        AppUI.closeModal();
+        await State.reload();
+        AppUI.toast('Task saved');
+      },
+
+      async quickLogHabit(habitId) {
+        const h = await Repo.habits.getById(habitId);
+        if (!h) return;
+        await Repo.habitLogs.upsert({
+          habitId: h.id,
+          date: Utils.todayStr(),
+          value: h.minimumTarget,
+          effortMinutes: h.unit === 'min' ? h.minimumTarget : Math.max(5, h.minimumTarget),
+          outcomeSummary: `Minimum viable target (${h.minimumTarget} ${h.unit})`,
+        });
+        await State.reload();
+        AppUI.toast(`Logged ${h.minimumTarget} ${h.unit} for ${h.name}`);
+      },
+
+      async openHabitModal(id = null) {
+        const h = id ? await Repo.habits.getById(id) : null;
+        AppUI.openModal(
+          h ? 'Edit Habit' : 'New Habit',
+          `<form onsubmit="Actions.saveHabitForm(event, '${id || ''}')" class="space-y-3 text-xs">
+            <input name="name" type="text" required value="${Utils.esc(h?.name || '')}" placeholder="Habit name (e.g., Reading, Exercise) *" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-sm" />
+            <div class="grid grid-cols-3 gap-2">
+              <div><label class="text-slate-400 block mb-1">Min Target</label><input name="minimumTarget" type="number" value="${h?.minimumTarget ?? 5}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-1.5" /></div>
+              <div><label class="text-slate-400 block mb-1">Ideal Target</label><input name="idealTarget" type="number" value="${h?.idealTarget ?? 30}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-1.5" /></div>
+              <div><label class="text-slate-400 block mb-1">Unit</label><input name="unit" type="text" value="${Utils.esc(h?.unit || 'min')}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-2.5 py-1.5" /></div>
+            </div>
+            <select name="frequency" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2">
+              <option value="daily" ${!h || h.frequency === 'daily' ? 'selected' : ''}>Daily</option>
+              <option value="weekly" ${h?.frequency === 'weekly' ? 'selected' : ''}>Weekly</option>
+            </select>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold">Save Habit</button>
+          </form>`
+        );
+      },
+
+      async saveHabitForm(e, id) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const minT = Math.max(1, Number(fd.get('minimumTarget')) || 1);
+        const idealT = Math.max(minT, Number(fd.get('idealTarget')) || minT);
+        await Repo.habits.upsert({
+          ...(id ? { id } : {}),
+          name: String(fd.get('name')).trim(),
+          minimumTarget: minT,
+          idealTarget: idealT,
+          unit: String(fd.get('unit') || 'min').trim(),
+          frequency: fd.get('frequency'),
+        });
+        AppUI.closeModal();
+        await State.reload();
+        AppUI.toast('Habit saved');
+      },
+
+      async openHabitLogModal(id) {
+        const h = await Repo.habits.getById(id);
+        if (!h) return;
+        AppUI.openModal(
+          `Log: ${h.name}`,
+          `<form onsubmit="Actions.saveHabitLogForm(event, '${h.id}')" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-slate-400 block mb-1">Amount (${Utils.esc(h.unit)})</label><input name="value" type="number" step="any" value="${h.minimumTarget}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2" /></div>
+              <div><label class="text-slate-400 block mb-1">Effort (min)</label><input name="effortMinutes" type="number" value="${h.unit === 'min' ? h.minimumTarget : 10}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2" /></div>
+            </div>
+            <label class="flex items-center gap-2"><input name="isRecoveryLog" type="checkbox" /> Recovery / comeback effort after missed days</label>
+            <input name="outcomeSummary" type="text" placeholder="Outcome / notes..." class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold">Record Habit Effort</button>
+          </form>`
+        );
+      },
+
+      async saveHabitLogForm(e, habitId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        await Repo.habitLogs.upsert({
+          habitId,
+          date: Utils.todayStr(),
+          value: Number(fd.get('value')) || 0,
+          effortMinutes: Number(fd.get('effortMinutes')) || 0,
+          isRecoveryLog: Boolean(fd.get('isRecoveryLog')),
+          outcomeSummary: String(fd.get('outcomeSummary') || '').trim(),
+        });
+        AppUI.closeModal();
+        await State.reload();
+        AppUI.toast('Habit progress logged');
+      },
+
+      archiveHabit(id) {
+        AppUI.confirm({
+          title: 'Archive Habit?',
+          description: 'All historical logs remain preserved in IndexedDB.',
+          confirmLabel: 'Archive',
+          onConfirm: async () => {
+            await Repo.habits.upsert({ id, archived: true });
+            await State.reload();
+            AppUI.toast('Habit archived');
+          },
+        });
+      },
+
+      openTrackerBuilderModal() {
+        AppUI.openModal(
+          'Create Universal Tracker',
+          `<form onsubmit="Actions.saveTrackerBuilder(event)" class="space-y-3 text-xs">
+            <input name="name" type="text" required placeholder="Tracker Name (e.g., Reading, Coding, Morning Routine) *" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-sm" />
+            <select name="primaryMethod" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2">
+              <option value="numeric">Numeric (Pages, glasses, reps, weight)</option>
+              <option value="boolean">Boolean (Yes / No)</option>
+              <option value="duration">Duration (Minutes spent)</option>
+              <option value="checklist">Checklist (Routine items)</option>
+              <option value="rating">Rating (1–10 Focus/Mood/Energy)</option>
+              <option value="time_window">Time-Window (e.g., Wake before 7 AM)</option>
+              <option value="evidence">Evidence / Milestone note</option>
+            </select>
+            <div class="grid grid-cols-2 gap-2">
+              <input name="unit" type="text" value="units" placeholder="Unit (pages, min, /10)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2" />
+              <input name="targetValue" type="number" value="1" placeholder="Target value" class="rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2" />
+            </div>
+            <input name="checklistCsv" type="text" placeholder="If Checklist: comma-separated items (e.g., Water, Stretch, Read)" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold">Create Tracker</button>
+          </form>`
+        );
+      },
+
+      async saveTrackerBuilder(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const method = fd.get('primaryMethod');
+        const items = String(fd.get('checklistCsv') || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        await Repo.trackers.upsert({
+          name: String(fd.get('name')).trim(),
+          primaryMethod: method,
+          unit: method === 'boolean' ? 'yes/no' : String(fd.get('unit') || 'units').trim(),
+          targetValue: Number(fd.get('targetValue')) || 1,
+          checklistItems: items,
+        });
+        AppUI.closeModal();
+        await State.reload();
+        AppUI.toast('Universal tracker created');
+      },
+
+      async openTrackerLogModal(id) {
+        const tr = await Repo.trackers.getById(id);
+        if (!tr) return;
+        let primaryInputHtml = `<input name="primaryVal" type="number" step="any" value="${tr.targetValue ?? 1}" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-sm" />`;
+        if (tr.primaryMethod === 'boolean') {
+          primaryInputHtml = `<label class="flex items-center gap-2 text-sm"><input name="primaryBool" type="checkbox" checked /> Yes / Completed</label>`;
+        } else if (tr.primaryMethod === 'time_window') {
+          primaryInputHtml = `<input name="primaryVal" type="time" value="07:00" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2 text-sm" />`;
+        } else if (tr.primaryMethod === 'checklist' && tr.checklistItems?.length) {
+          primaryInputHtml = tr.checklistItems
+            .map((item) => `<label class="flex items-center gap-2 py-0.5"><input name="chkItem" value="${Utils.esc(item)}" type="checkbox" /> ${Utils.esc(item)}</label>`)
+            .join('');
+        }
+
+        AppUI.openModal(
+          `Log: ${tr.name}`,
+          `<form onsubmit="Actions.saveTrackerLogForm(event, '${tr.id}')" class="space-y-3 text-xs">
+            <div><label class="text-slate-400 block mb-1">Measurement (${Utils.esc(tr.unit)})</label>${primaryInputHtml}</div>
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 space-y-2">
+              <span class="text-[10px] font-bold uppercase text-indigo-400 block">Effort · Execution · Outcome</span>
+              <div class="grid grid-cols-3 gap-2">
+                <div><label class="text-[10px] text-slate-400 block">Effort (min)</label><input name="effortMinutes" type="number" value="20" class="w-full rounded-lg bg-white dark:bg-zinc-900 px-2 py-1.5" /></div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block">Execution</label>
+                  <select name="executionStatus" class="w-full rounded-lg bg-white dark:bg-zinc-900 px-2 py-1.5">
+                    <option value="completed">Completed</option>
+                    <option value="partial">Partial</option>
+                    <option value="not_completed">Not Done</option>
+                  </select>
+                </div>
+                <div><label class="text-[10px] text-slate-400 block">Progress %</label><input name="executionPercent" type="number" min="0" max="100" value="100" class="w-full rounded-lg bg-white dark:bg-zinc-900 px-2 py-1.5" /></div>
+              </div>
+              <input name="outcomeText" type="text" placeholder="Outcome achieved (what was produced/learned?)" class="w-full rounded-lg bg-white dark:bg-zinc-900 px-2.5 py-1.5" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold">Save Activity Log</button>
+          </form>`
+        );
+      },
+
+      async saveTrackerLogForm(e, trackerId) {
+        e.preventDefault();
+        const tr = await Repo.trackers.getById(trackerId);
+        const fd = new FormData(e.target);
+        const checkedItems = fd.getAll('chkItem');
+        let execPct = Math.min(100, Math.max(0, Number(fd.get('executionPercent')) || 0));
+        if (tr?.primaryMethod === 'checklist' && tr.checklistItems?.length) {
+          execPct = Math.round((checkedItems.length / tr.checklistItems.length) * 100);
+        }
+        await Repo.activityLogs.upsert({
+          trackerId,
+          title: tr?.name || 'Activity',
+          date: Utils.todayStr(),
+          effortMinutes: Number(fd.get('effortMinutes')) || 0,
+          executionStatus: fd.get('executionStatus'),
+          executionPercent: execPct,
+          outcomeText: String(fd.get('outcomeText') || '').trim(),
+          measurements: {
+            primary: tr?.primaryMethod === 'boolean' ? Boolean(fd.get('primaryBool')) : fd.get('primaryVal') ?? checkedItems,
+          },
+        });
+        AppUI.closeModal();
+        await State.reload();
+        AppUI.toast('Activity log saved');
+      },
+
+      archiveTracker(id) {
+        AppUI.confirm({
+          title: 'Archive Tracker?',
+          description: 'Historical activity logs for this tracker remain preserved.',
+          confirmLabel: 'Archive',
+          onConfirm: async () => {
+            await Repo.trackers.upsert({ id, archived: true });
+            await State.reload();
+            AppUI.toast('Tracker archived');
+          },
+        });
+      },
+
+      openManualFocusModal() {
+        AppUI.openModal(
+          'Log Past Focus Session',
+          `<form onsubmit="Actions.saveManualFocus(event)" class="space-y-3 text-xs">
+            <input name="title" type="text" required value="Deep Work Session" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2" />
+            <input name="minutes" type="number" min="1" value="30" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2" />
+            <input name="outcome" type="text" placeholder="Outcome summary..." class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 px-3 py-2" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold">Save Session</button>
+          </form>`
+        );
+      },
+
+      async saveManualFocus(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const mins = Math.max(1, Number(fd.get('minutes')) || 15);
+        await Repo.focusSessions.upsert({
+          title: String(fd.get('title')).trim(),
+          date: Utils.todayStr(),
+          plannedMinutes: mins,
+          actualMinutes: mins,
+          completed: true,
+          outcomeSummary: String(fd.get('outcome') || '').trim(),
+        });
+        AppUI.closeModal();
+        await State.reload();
+        AppUI.toast(`Logged ${mins}m focus session`);
+      },
+
+      async createGoal(e) {
+        e.preventDefault();
+        const title = document.getElementById('goal-title-in')?.value.trim();
+        if (!title) return;
+        await Repo.goals.upsert({
+          title,
+          horizon: document.getElementById('goal-horizon-in')?.value || 'monthly',
+          targetValue: Number(document.getElementById('goal-target-in')?.value) || 100,
+          unit: document.getElementById('goal-unit-in')?.value || '%',
+        });
+        await State.reload();
+        AppUI.toast('Goal created');
+      },
+
+      async incrementGoal(id, delta) {
+        const g = await Repo.goals.getById(id);
+        if (!g) return;
+        await Repo.goals.upsert({ id, currentValue: (g.currentValue || 0) + delta });
+        await State.reload();
+      },
+
+      async createProject(e) {
+        e.preventDefault();
+        const title = document.getElementById('proj-title-in')?.value.trim();
+        if (!title) return;
+        await Repo.projects.upsert({
+          title,
+          goalId: document.getElementById('proj-goal-in')?.value || null,
+        });
+        await State.reload();
+        AppUI.toast('Project created');
+      },
+
+      async addMilestone(e, projectId) {
+        e.preventDefault();
+        const inp = e.target.querySelector('input[name="msTitle"]');
+        const title = inp?.value.trim();
+        if (!title) return;
+        await Repo.milestones.upsert({ projectId, title });
+        await State.reload();
+        AppUI.toast('Milestone added');
+      },
+
+      async toggleMilestone(id) {
+        const m = await Repo.milestones.getById(id);
+        if (!m) return;
+        await Repo.milestones.upsert({ id, completed: !m.completed, completedAt: !m.completed ? Utils.nowISO() : null });
+        await State.reload();
+      },
+
+      async uploadEvidence(e) {
+        e.preventDefault();
+        const file = document.getElementById('evidence-file-in')?.files?.[0];
+        if (!file) return;
+        const compressed = await Utils.compressImage(file);
+        await Repo.attachments.upsert({
+          filename: file.name,
+          mimeType: compressed.mimeType,
+          sizeBytes: compressed.blob.size,
+          width: compressed.width,
+          height: compressed.height,
+          caption: document.getElementById('evidence-caption-in')?.value.trim() || '',
+          tags: (document.getElementById('evidence-tags-in')?.value || '')
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean),
+          isBeforeAfterTag: document.getElementById('evidence-ba-in')?.value || 'none',
+          blob: compressed.blob,
+        });
+        await State.reload();
+        AppUI.toast('Evidence photo stored in IndexedDB');
+      },
+
+      deleteAttachment(id) {
+        AppUI.confirm({
+          title: 'Delete Evidence Image?',
+          description: 'This image blob will be removed from local storage.',
+          confirmLabel: 'Delete',
+          onConfirm: async () => {
+            await Repo.attachments.softDelete(id);
+            await State.reload();
+            AppUI.toast('Image deleted');
+          },
+        });
+      },
+
+      async saveJournal(e) {
+        e.preventDefault();
+        await Repo.journalEntries.upsert({
+          date: Utils.todayStr(),
+          moodRating: Number(document.getElementById('j-mood')?.value) || 7,
+          energyRating: Number(document.getElementById('j-energy')?.value) || 7,
+          focusRating: Number(document.getElementById('j-focus')?.value) || 7,
+          accomplished: document.getElementById('j-accomplished')?.value || '',
+          learned: document.getElementById('j-learned')?.value || '',
+          biggestAchievement: document.getElementById('j-achievement')?.value || '',
+          distractions: document.getElementById('j-distractions')?.value || '',
+          improvements: document.getElementById('j-improvements')?.value || '',
+          tomorrowPlan: document.getElementById('j-tomorrow')?.value || '',
+        });
+        await State.reload();
+        AppUI.toast('Daily reflection saved');
+      },
+
+      async requestPersistStorage() {
+        const ok = await State.requestPersistence();
+        AppUI.render();
+        AppUI.toast(ok ? 'Persistent browser storage granted' : 'Persistence requested from browser', ok ? 'success' : 'info');
+      },
+
+      async handleImportPreview(file) {
+        if (!file) return;
+        const box = document.getElementById('import-preview-box');
+        try {
+          const preview = await BackupManager.previewImport(file);
+          window._pendingImportBundle = preview.bundle;
+          box.innerHTML = `
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700 space-y-2 text-xs">
+              <div class="flex justify-between font-bold"><span>Import Preview (Schema v${preview.schemaVersion})</span><span>${preview.totalIncoming} records</span></div>
+              <p class="text-slate-400">New records: <strong>${preview.totalIncoming - preview.totalDupes}</strong> · Existing IDs: <strong>${preview.totalDupes}</strong></p>
+              <div class="space-y-0.5 text-[11px] text-slate-400">
+                ${preview.summary.map((s) => `<div class="flex justify-between"><span>${s.table}</span><span>${s.incoming} (${s.fresh} new, ${s.dupes} existing)</span></div>`).join('')}
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick="BackupManager.executeImport(window._pendingImportBundle, 'merge')" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white font-semibold">Safe Merge</button>
+                <button type="button" onclick="AppUI.confirm({title:'Full Restore?', description:'A safety backup of your current local database will be downloaded first, then existing records will be replaced.', confirmLabel:'Backup & Replace', onConfirm:()=>BackupManager.executeImport(window._pendingImportBundle, 'replace')})" class="flex-1 py-2 rounded-xl bg-red-600 text-white font-semibold">Full Restore</button>
+              </div>
+            </div>`;
+        } catch (err) {
+          box.innerHTML = `<p class="text-xs text-red-400">${Utils.esc(err.message || 'Invalid backup file')}</p>`;
+        }
+      },
+
+      async saveProfileAndSettings(e) {
+        e.preventDefault();
+        await Repo.profiles.upsert({
+          id: State.data.profile?.id,
+          name: document.getElementById('set-name')?.value.trim() || 'Operator',
+          nickname: document.getElementById('set-nick')?.value.trim() || 'Me',
+        });
+        await Repo.saveSettings({
+          defaultTimerMinutes: Math.max(1, Number(document.getElementById('set-timer')?.value) || 25),
+          dailyFocusGoalMinutes: Math.max(5, Number(document.getElementById('set-focus-goal')?.value) || 90),
+        });
+        await State.reload();
+        AppUI.toast('Preferences saved');
+      },
+    };
+
+    // =========================================================================
+    // 10. BOOTSTRAP ON WINDOW LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      PWAManager.init();
+
+      document.getElementById('modal-close-btn').onclick = () => AppUI.closeModal();
+      document.getElementById('install-pwa-btn').onclick = () => PWAManager.promptInstall();
+      document.getElementById('theme-toggle-btn').onclick = async () => {
+        const next = State.data.settings?.theme === 'dark' ? 'light' : 'dark';
+        await Repo.saveSettings({ theme: next });
+        await State.reload();
+      };
+
+      await State.requestPersistence();
+      await State.reload();
+    });
+  </script>
+</body>
+</html>
